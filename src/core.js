@@ -1204,7 +1204,7 @@
       rec[v.idx] = `vertex $-1 -1 $-1 $${v.edge} $${v.pt} #`;
       rec[v.pt] = `point $-1 -1 $-1 ${fmt(p[0])} ${fmt(p[1])} ${fmt(p[2])} #`;
     }
-    const prod = 'IPWEA Pit Tool ACIS Builder';
+    const prod = 'Mosh Pit v1.0 ACIS Builder';
     const lines = ['700 0 1 0', `@${prod.length} ${prod} @12 ACIS 32.0 NT @24 ${satDate(new Date())}`, '1 9.9999999999999995e-007 1e-010'];
     for (const r of rec) lines.push(r);
     lines.push('End-of-ACIS-data');

@@ -425,7 +425,7 @@ function render() {
     h('p', { class: 'hint' }, 'Solids are ACIS 3DSOLIDs in an R2010 DXF (AutoCAD, Civil 3D, BricsCAD). Use the 3DFACE mesh for software that can’t read ACIS, such as 12d. Block insertion point = ' + (isKerbFam(P) && !roof ? 'channel invert at the inlet (top of the pit walls) at the centre of the internal plan; top of kerb is ' + (P.type === 'anti' ? 'the kerb profile height plus the channel drop' : P.lintel.top) + ' above it.' : 'top of structure at the centre of the internal plan.')),
   ];
   panel.append(sec('Placement & export', '6', ...s6));
-  panel.append(h('div', { class: 'foot' }, 'Geometry: walls, base, floor fall, roof slab, access opening, DS-061 lintel and inlet tray, DS-062 grate and frame, RS-080 kerb & channel transitions and apron, pipe penetrations and benching. Not modelled: road grade and crossfall (everything is level), the grate crossfall, hinge pins, step irons, reinforcement. Pipe holes are faceted polygons and every solid is built from planar faces (faceting tolerance shown in the summary).'));
+  panel.append(h('div', { class: 'foot' }, 'Geometry: walls, flat floor and base, roof slab, access opening, DS-061 lintel and inlet tray, DS-062 grate and frame, RS-080 kerb & channel transitions and apron, pipe penetrations and benching. Not modelled: road grade and crossfall (everything is level), the grate crossfall, hinge pins, step irons, reinforcement. Pipe holes are faceted polygons and every solid is built from planar faces (faceting tolerance shown in the summary).'));
 }
 const dlIcon = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', '16'); s.setAttribute('height', '16'); s.setAttribute('viewBox', '0 0 16 16'); s.innerHTML = '<path d="M8 2v8m0 0 3.2-3.2M8 10 4.8 6.8M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'; return s; };
 
@@ -599,12 +599,12 @@ class Viewer {
         lcol.push(...edgeColor, ...edgeColor);
       }
     };
-    add(mdl.structure, [0.80, 0.77, 0.72], [0.23, 0.22, 0.21]);
-    if (mdl.lintel) add(mdl.lintel, [0.90, 0.88, 0.83], [0.25, 0.24, 0.22]);
-    if (mdl.frame) add(mdl.frame, [0.38, 0.41, 0.43], [0.14, 0.15, 0.16]);
-    if (mdl.grate) add(mdl.grate, [0.45, 0.49, 0.50], [0.16, 0.18, 0.19]);
-    for (const k of mdl.kerbs || []) add(k, k.part === 'apron' ? [0.74, 0.73, 0.70] : [0.86, 0.85, 0.82], [0.28, 0.27, 0.26]);
-    for (const s of mdl.stubs) add(s, [0.78, 0.42, 0.28], [0.35, 0.16, 0.08]);
+    add(mdl.structure, [0.82, 0.83, 0.84], [0.22, 0.23, 0.24]);
+    if (mdl.lintel) add(mdl.lintel, [0.92, 0.92, 0.93], [0.25, 0.26, 0.27]);
+    if (mdl.frame) add(mdl.frame, [0.24, 0.25, 0.27], [0.08, 0.08, 0.09]);
+    if (mdl.grate) add(mdl.grate, [0.29, 0.30, 0.32], [0.10, 0.10, 0.11]);
+    for (const k of mdl.kerbs || []) add(k, k.part === 'apron' ? [0.74, 0.74, 0.73] : [0.88, 0.88, 0.87], [0.27, 0.27, 0.27]);
+    for (const s of mdl.stubs) add(s, [0.50, 0.54, 0.59], [0.16, 0.18, 0.21]);
     // bounds
     let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < tri.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], tri[i + k]); hi[k] = Math.max(hi[k], tri[i + k]); }
@@ -613,7 +613,7 @@ class Viewer {
     const glin = [], gcol = [];
     const ext = Math.ceil((Math.max(Math.abs(lo[0]), Math.abs(hi[0]), Math.abs(lo[1]), Math.abs(hi[1])) + 1200) / 500) * 500;
     for (let x = -ext; x <= ext + 1e-6; x += 250) {
-      const major = Math.abs(x % 1000) < 1e-6; const c = major ? [0.62, 0.66, 0.67] : [0.78, 0.80, 0.80];
+      const major = Math.abs(x % 1000) < 1e-6; const c = major ? [0.62, 0.62, 0.62] : [0.80, 0.80, 0.80];
       glin.push(x, -ext, 0, x, ext, 0, -ext, x, 0, ext, x, 0); gcol.push(...c, ...c, ...c, ...c);
     }
     const NZ = (n) => new Float32Array(n * 3);
@@ -664,7 +664,7 @@ class Viewer {
     const vd = nrm([e[0] - cam.tgt[0], e[1] - cam.tgt[1], e[2] - cam.tgt[2]]);
     const right = nrm(crs([0, 0, 1], vd));
     gl.uniform3fv(this.loc.uL, nrm([vd[0] + 0.45 * right[0], vd[1] + 0.45 * right[1], vd[2] + 0.6]));
-    gl.uniform3fv(this.loc.uCut, [0.85, 0.58, 0.17]);
+    gl.uniform3fv(this.loc.uCut, [0.95, 0.72, 0.02]);
     const cn = [Math.cos(cam.th), Math.sin(cam.th), 0];
     const cc = [(this.lo[0] + this.hi[0]) / 2, (this.lo[1] + this.hi[1]) / 2, 0];
     gl.uniform4fv(this.loc.uClip, [cn[0], cn[1], 0, dt(cn, cc)]);

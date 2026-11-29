@@ -1,4 +1,4 @@
-"""Rebuild ../index.html from the sources in this folder.
+"""Rebuild ../index.html (Mosh Pit) from the sources in this folder.
 
     npm install          # fetches manifold-3d into src/node_modules
     python3 build.py

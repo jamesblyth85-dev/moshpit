@@ -1,7 +1,9 @@
-# Mosh Pit
+# Mosh Pit v1.0
 
-A single-page tool that builds Queensland IPWEA stormwater pits and manholes as
-**ACIS 3D solids in DXF** (R2010) for AutoCAD, Civil 3D and BricsCAD.
+**IPWEA stormwater pits and manholes as ACIS 3D solids, straight into CAD.**
+
+Mosh Pit is a single-page tool that builds Queensland IPWEA stormwater pits and manholes
+as **ACIS 3D solids in DXF** (R2010) for AutoCAD, Civil 3D and BricsCAD.
 
 **Live tool:** open `index.html` (on GitHub Pages it is the page at this folder's URL).
 Everything runs in the browser: nothing is uploaded anywhere, it works offline once
@@ -40,3 +42,7 @@ local council's requirements before relying on it. Not affiliated with or endors
 
 The geometry kernel is [manifold-3d](https://github.com/elalish/manifold) 3.5.5,
 Apache License 2.0 (see `LICENSE-manifold-3d.txt`), bundled inside `index.html`.
+
+---
+
+Created by James Blyth using Claude.
