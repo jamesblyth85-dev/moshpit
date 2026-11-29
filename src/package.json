@@ -1,8 +1,8 @@
 {
   "name": "mosh-pit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Mosh Pit: IPWEA stormwater pits and manholes as ACIS 3D solids in DXF, in the browser",
+  "description": "Mosh Pit: IPWEA stormwater pits and manholes, and Civilmart headwalls, as ACIS 3D solids in DXF, in the browser",
   "scripts": { "build": "python3 build.py" },
   "dependencies": { "manifold-3d": "3.5.5" }
 }

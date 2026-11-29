@@ -82,11 +82,14 @@ function preset(type) {
 }
 const defaultExport = () => ({
   units: 'm', x: 0, y: 0, z: 0, rot: 0, placement: 'block', block: '', blockAuto: true,
-  layers: { struct: 'SW-PIT', pipes: 'SW-PIPE-STUB', inv: 'SW-PIT-INVERT', lintel: 'SW-PIT-LINTEL', grate: 'SW-PIT-GRATE', kerb: 'SW-KERB' },
+  layers: { struct: 'SW-PIT', pipes: 'SW-PIPE-STUB', inv: 'SW-PIT-INVERT', lintel: 'SW-PIT-LINTEL', grate: 'SW-PIT-GRATE', kerb: 'SW-KERB',
+    hw: 'SW-HEADWALL', hwSnap: 'SW-HEADWALL-SNAP' },
   stubs: true, invertPoints: true, facets: 'normal', splitHoles: false,
 });
 
-let S = { P: preset('kerb'), E: defaultExport() };
+// headwalls (Civilmart): series, product code, pipe stub, base point
+const defaultHeadwall = () => ({ series: 'qseal', code: 'HWQS-7C', stub: true, stubLen: 1000, od: null, datum: 'invert' });
+let S = { K: 'pit', P: preset('kerb'), E: defaultExport(), H: defaultHeadwall() };
 try {
   let saved = JSON.parse(localStorage.getItem(STORE_KEY) || localStorage.getItem('pit-solid-builder-v5') || 'null');   // keep settings saved under the old name
   if (!saved) {   // carry v4 settings over with flat floors
@@ -98,6 +101,8 @@ try {
     S.P = Object.assign(base, saved.P, { lintel: Object.assign(base.lintel, saved.P.lintel), bench: Object.assign(base.bench, saved.P.bench), opening: Object.assign(base.opening, saved.P.opening),
       grate: Object.assign(base.grate, saved.P.grate), kerb: Object.assign(base.kerb, saved.P.kerb), chamber: Object.assign(base.chamber, saved.P.chamber) });
     S.E = Object.assign(defaultExport(), saved.E, { layers: Object.assign(defaultExport().layers, saved.E.layers) });
+    if (saved.K === 'headwall') S.K = 'headwall';
+    if (saved.H) { S.H = Object.assign(defaultHeadwall(), saved.H); try { Core.headwallSpec(S.H.code); } catch (e) { S.H = defaultHeadwall(); } }
   }
 } catch (e) { /* storage unavailable */ }
 const persist = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } };
@@ -118,6 +123,7 @@ function chamberTag() {
 const SIDE_ANGLE = { R: 0, Bk: 90, L: 180, F: 270 };
 function syncPipeAngles() { for (const p of S.P.pipes) if (p.side in SIDE_ANGLE) p.angle = SIDE_ANGLE[p.side]; }
 function autoBlockName() {
+  if (S.K === 'headwall') { try { const sp = Core.headwallSpec(S.H.code); return sp.code + (sp.indicative ? '_INDICATIVE' : ''); } catch (e) { return 'HEADWALL'; } }
   const P = S.P;
   if (P.type === 'anti') return `AP_${P.L}x${P.W}` + chamberTag() + `_${P.kerb.profile}${P.lintel.pos === 'sag' ? '_SAG' : ''}`;
   if (hasLintelOpt(P)) {
@@ -144,8 +150,9 @@ const h = (tag, attrs = {}, ...kids) => {
   return el;
 };
 
+const rootObj = (root) => (root === 'E' ? S.E : root === 'H' ? S.H : root === 'S' ? S : S.P);
 function num(label, root, path, o = {}) {
-  const obj = root === 'E' ? S.E : S.P;
+  const obj = rootObj(root);
   const v = get(obj, path);
   const inp = h('input', { type: 'number', step: o.step || 'any', min: o.min, max: o.max, value: v == null ? '' : v, placeholder: o.placeholder || '', inputmode: 'decimal' });
   inp.addEventListener('input', () => {
@@ -158,13 +165,13 @@ function num(label, root, path, o = {}) {
   return h('div', { class: 'f' + (o.wide ? ' wide' : '') }, h('label', { title: label }, label, o.unit ? h('i', {}, ' ' + o.unit) : null), inp);
 }
 function txt(label, root, path, o = {}) {
-  const obj = root === 'E' ? S.E : S.P;
+  const obj = rootObj(root);
   const inp = h('input', { type: 'text', value: get(obj, path) || '', placeholder: o.placeholder || '', spellcheck: 'false' });
   inp.addEventListener('input', () => { set(obj, path, inp.value); if (o.after) o.after(); changed(false, !o.geom); });
   return h('div', { class: 'f' + (o.wide ? ' wide' : '') }, h('label', {}, label), inp);
 }
 function seg(label, root, path, options, o = {}) {
-  const obj = root === 'E' ? S.E : S.P;
+  const obj = rootObj(root);
   const cur = get(obj, path);
   const box = h('div', { class: 'seg' });
   for (const [val, lab] of options) {
@@ -176,14 +183,14 @@ function seg(label, root, path, options, o = {}) {
   return h('div', { class: 'f' + (o.wide !== false ? ' wide' : '') }, label ? h('label', {}, label) : null, box);
 }
 function chk(label, root, path, o = {}) {
-  const obj = root === 'E' ? S.E : S.P;
+  const obj = rootObj(root);
   const inp = h('input', { type: 'checkbox' });
   inp.checked = !!get(obj, path);
   inp.addEventListener('change', () => { set(obj, path, inp.checked); changed(true, o.noGeom); });
   return h('label', { class: 'chk' + (o.wide !== false ? ' f wide' : '') , style: o.wide !== false ? 'flex-direction:row' : '' }, inp, label);
 }
 function sel(label, root, path, options, o = {}) {
-  const obj = root === 'E' ? S.E : S.P;
+  const obj = rootObj(root);
   const s = h('select', {});
   for (const [val, lab] of options) { const op = h('option', { value: val }, lab); if (String(val) === String(get(obj, path))) op.selected = true; s.append(op); }
   s.addEventListener('change', () => { set(obj, path, o.numeric ? +s.value : s.value); if (o.after) o.after(); changed(!!o.rerender, o.noGeom); });
@@ -197,6 +204,9 @@ function render() {
   const circ = P.shape === 'circ';
   const roof = P.top === 'roof';
   panel.innerHTML = '';
+  panel.append(h('div', { class: 'kind' }, seg('', 'S', 'K', [['pit', 'Pits & manholes'], ['headwall', 'Headwalls']],
+    { after: () => { if (S.E.blockAuto) S.E.block = ''; if (viewer) viewer.fitted = false; } })));
+  if (S.K === 'headwall') { renderHeadwall(); return; }
 
   // 1 structure
   const typeSel = h('select', {});
@@ -427,6 +437,101 @@ function render() {
   panel.append(sec('Placement & export', '6', ...s6));
   panel.append(h('div', { class: 'foot' }, 'Geometry: walls, flat floor and base, roof slab, access opening, DS-061 lintel and inlet tray, DS-062 grate and frame, RS-080 kerb & channel transitions and apron, pipe penetrations and benching. Not modelled: road grade and crossfall (everything is level), the grate crossfall, hinge pins, step irons, reinforcement. Pipe holes are faceted polygons and every solid is built from planar faces (faceting tolerance shown in the summary).'));
 }
+// ---------------------------------------------------------- headwall panel
+function renderHeadwall() {
+  const H = S.H, E = S.E;
+  let sp = null;
+  try { sp = Core.headwallSpec(H.code); } catch (e) { sp = null; }
+  const ser = Core.HW_SERIES;
+  // 1 headwall: series, product, catalogue dimensions
+  const s1 = [seg('Series', 'H', 'series', Object.entries(ser).map(([k, v]) => [k, k === 'qseal' ? 'Q-Seal' : k === 'hwp1' ? 'Pipe HD (HWP1)' : 'Pipe LD (HWPL1)']),
+    { after: (v) => {
+      // keep the pipe size when changing series where the new series has it
+      const dn = sp ? sp.dn : 0;
+      const codes = ser[v].codes;
+      S.H.code = codes.find((c) => Core.headwallSpec(c).dn === dn) || codes[0];
+    } })];
+  s1.push(h('div', { class: 'f wide', style: 'margin-top:10px' }, h('label', {}, 'Product (pipe size)'),
+    chips(ser[H.series].codes.map((c) => { const q = Core.headwallSpec(c); return [`${c.replace(/^HW(QS|PL1|P1)-/, '')} · ${q.dn}`, c === H.code, () => { S.H.code = c; changed(true); }]; }))));
+  if (sp) {
+    const dim = (lab, v, unit = 'mm') => h('div', { class: 'dimv' }, h('span', {}, lab), h('b', {}, v == null ? '–' : String(v)), h('i', {}, v == null ? '' : unit));
+    const est = sp.indicative;
+    s1.push(h('div', { class: 'dims' + (est ? ' est' : '') },
+      dim('Pipe DN', sp.dn, ''), dim('A cut-out', sp.A), dim('B width', sp.B), dim('C length', sp.C),
+      dim('D clear width', sp.D), dim('E height', sp.E), dim('F wing', sp.F), dim('G toe height', sp.G),
+      dim('Mass', sp.mass, 'kg')));
+    s1.push(h('p', { class: 'hint' }, est
+      ? `${sp.code}: Civilmart lists only the pipe size and the ${sp.A} cut-out. Everything else (shaded) comes from the ${sp.envelope} envelope with a single back wall, so treat this one as indicative until it’s checked against Civilmart’s drawing.`
+      : `${sp.code}: Civilmart catalogue dimensions. Q-Seal: two back-wall leaves with a 250 pour void between them, open top and bottom; premix poured into the void on site seals the pipe in. Leaf and apron thickness (0.92 F), the void and the cut-out invert (20 above the underside) are scaled off the catalogue drawing.`));
+  }
+  panel.append(sec('Headwall', '1', ...s1));
+  // 2 pipe
+  const s2 = [chk('Pipe stub through the headwall', 'H', 'stub')];
+  if (H.stub) s2.push(h('div', { class: 'grid', style: 'margin-top:8px' },
+    num('Stub length upstream', 'H', 'stubLen', { unit: 'mm', min: 50 }),
+    num('Pipe OD', 'H', 'od', { unit: 'mm', allowEmpty: true, placeholder: sp ? String(Core.RCP_OD[sp.dn] || '') : '' })));
+  s2.push(h('p', { class: 'hint' }, 'The pipe sits on the cut-out invert, so the pipe invert is the cut-out invert plus the pipe wall. OD defaults to the RCP outside diameter.'));
+  panel.append(sec('Pipe', '2', ...s2));
+  // 3 placement & export
+  const u = E.units;
+  const s3 = [
+    seg('Drawing units', 'E', 'units', [['m', 'Metres'], ['mm', 'Millimetres']], { noGeom: true }),
+    h('div', { style: 'margin-top:10px' }, seg('Base point (back face, on the pipe centreline)', 'H', 'datum', [['invert', 'Pipe invert'], ['under', 'Underside']])),
+    h('div', { class: 'grid', style: 'margin-top:10px' },
+      num('Easting / X', 'E', 'x', { unit: u }), num('Northing / Y', 'E', 'y', { unit: u }),
+      num(H.datum === 'under' ? 'Underside RL / Z' : 'Pipe invert RL / Z', 'E', 'z', { unit: u }), num('Rotation', 'E', 'rot', { unit: '° CCW' })),
+    h('div', { style: 'margin-top:10px' }, seg('Placement', 'E', 'placement', [['block', 'Block + insert'], ['plain', 'Plain solids']], { noGeom: true })),
+    h('div', { class: 'grid', style: 'margin-top:10px' },
+      E.placement === 'block' ? txt('Block name', 'E', 'block', { placeholder: autoBlockName(), after: () => { S.E.blockAuto = !S.E.block; } }) : null,
+      sel('Curve facets', 'E', 'facets', [['coarse', 'Coarse (32)'], ['normal', 'Normal (64)'], ['fine', 'Fine (96)']], { rerender: false }),
+      txt('Headwall layer', 'E', 'layers.hw'), txt('Pipe stub layer', 'E', 'layers.pipes'),
+      txt('Snap point layer', 'E', 'layers.hwSnap')),
+    h('div', { style: 'margin-top:10px;display:grid;gap:8px' }, chk('Snap points + labels', 'E', 'invertPoints', { noGeom: true }),
+      chk('Split faces with holes (compatibility mode)', 'E', 'splitHoles', { noGeom: true })),
+    h('div', { class: 'dl' },
+      h('button', { type: 'button', class: 'btn primary block', id: 'dlSolid', onclick: () => download('solid') }, dlIcon(), 'Download DXF – 3D solids'),
+      h('button', { type: 'button', class: 'btn block', id: 'dlFaces', onclick: () => download('faces') }, 'Download DXF – 3DFACE mesh')),
+    h('p', { class: 'hint' }, `+X runs downstream (out of the pipe), +Y to the left looking downstream, +Z up; rotation turns +X. Insertion point = ${H.datum === 'under' ? 'underside' : 'pipe invert'} at the back face on the pipe centreline. Snap points: pipe invert, cut-out invert and apron top at the toe.`),
+  ];
+  panel.append(sec('Placement & export', '3', ...s3));
+  panel.append(h('div', { class: 'foot' }, 'Civilmart headwalls (catalogue pp.30–31) as envelope solids: no lifting inserts, ferrules, subsoil outlets, chamfers or reinforcement. Wings are splayed slabs with square-cut toes, full depth to the underside; the apron runs between the wings. Not affiliated with Civilmart – check against their current drawings.'));
+}
+
+function hudHeadwall(hud) {
+  const E = S.E;
+  let sp = null; try { sp = Core.headwallSpec(S.H.code); } catch (e) { /* ignore */ }
+  hud.append(h('div', { class: 't' }, sp ? `${sp.code} – DN${sp.dn}${sp.indicative ? ' (indicative)' : ''}` : 'Headwall'));
+  const m = model && model.kind === 'headwall' ? model : null;
+  if (!m) { hud.append(h('div', { class: 'warns' }, h('div', { class: 'err' }, modelErr || 'Building…'))); return; }
+  const q = m.spec, s = m.structure;
+  const k = E.units === 'm' ? 0.001 : 1, dp = E.units === 'm' ? 3 : 0;
+  const zRL = (z) => fmtN(+E.z + (z - m.originZ) * k, dp);
+  const mass = (s.volume / 1e9) * 2500;
+  const rows = [
+    ['Concrete volume', fmtN(s.volume / 1e9, 3) + ' m³'],
+    ['Mass @ 2.5 t/m³', fmtN(mass, 0) + ' kg' + (q.mass ? ` (catalogue ${q.mass})` : '')],
+    ['B × C × E', `${fmtN(q.B)} × ${fmtN(q.C)} × ${fmtN(q.E)}`],
+    ['Cut-out', 'Ø' + fmtN(q.A)],
+    ['Back wall', q.qseal ? `2 × ${q.tw} + ${q.voidW} void` : `${q.tw}`],
+    ['Apron / wing splay', `${q.ta} / ${fmtN((q.th * 180) / Math.PI, 1)}°`],
+  ];
+  const tb = h('table', {});
+  rows.forEach(([a, b], i) => tb.append(h('tr', { class: i === 1 || i >= 4 ? 'hide-m' : '' }, h('td', {}, a), h('td', {}, b))));
+  tb.append(h('tr', { class: 'sep' }, h('td', {}, 'Pipe invert RL'), h('td', {}, zRL(q.zPI))));
+  tb.append(h('tr', {}, h('td', {}, 'Cut-out invert RL'), h('td', {}, zRL(q.z0))));
+  tb.append(h('tr', {}, h('td', {}, 'Underside RL'), h('td', {}, zRL(0))));
+  tb.append(h('tr', { class: 'hide-m' }, h('td', {}, 'Apron top RL'), h('td', {}, zRL(q.ta))));
+  const nf = (x) => (S.E.splitHoles ? x.polys.length : x.faces.length);
+  const all = Core.solidList(m).map(([, x]) => x);
+  const [seg] = FACETS[S.E.facets] || FACETS.normal;
+  tb.append(h('tr', { class: 'sep hide-m' }, h('td', {}, 'Solids / planar faces'), h('td', {}, `${all.length} / ${fmtN(all.reduce((a, x) => a + nf(x), 0))}`)));
+  tb.append(h('tr', { class: 'hide-m' }, h('td', {}, 'Facet chord error'), h('td', {}, `≤ ${fmtN((q.A / 2) * (1 / Math.cos(Math.PI / seg) - 1), 1)} mm`)));
+  hud.append(tb);
+  const warns = [...m.warnings];
+  if (modelErr) warns.unshift('Last change failed: ' + modelErr);
+  if (warns.length) hud.append(h('div', { class: 'warns' }, warns.map((w, i) => h('div', { class: i === 0 && modelErr ? 'err' : '' }, w))));
+}
+
 const dlIcon = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', '16'); s.setAttribute('height', '16'); s.setAttribute('viewBox', '0 0 16 16'); s.innerHTML = '<path d="M8 2v8m0 0 3.2-3.2M8 10 4.8 6.8M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'; return s; };
 
 // ------------------------------------------------------------- rebuild
@@ -448,7 +553,8 @@ function rebuild() {
   busy.hidden = false;
   try {
     const t0 = performance.now();
-    model = Core.buildModel(P, wasm);
+    if (S.K === 'headwall') model = Core.buildHeadwall(Object.assign({}, S.H, { seg, segPipe }), wasm);
+    else model = Core.buildModel(P, wasm);
     model.ms = performance.now() - t0;
     model.params = P;
     modelErr = null;
@@ -474,6 +580,9 @@ function updateHud() {
   const P = S.P, E = S.E;
   if (!wasm) return;
   hud.innerHTML = '';
+  const lg = document.querySelector('.legend .lg-grate'); if (lg) lg.hidden = S.K === 'headwall';
+  if (S.K === 'headwall') { hudHeadwall(hud); return; }
+  if (model && model.kind === 'headwall') model = null;
   const ch = model && model.chamber;
   const title = h('div', { class: 't' }, `${TYPES[P.type].short} – ${P.shape === 'circ' ? 'Ø' + P.D : P.L + '×' + P.W}` + (ch ? ` on ${ch.circ ? 'Ø' + ch.D : ch.L + '×' + ch.W} chamber` : ''));
   hud.append(title);
@@ -523,9 +632,10 @@ function download(format) {
   if (!model) return;
   const E = S.E;
   const block = (E.block || autoBlockName()).trim();
+  const layers = model.kind === 'headwall' ? { struct: E.layers.hw, pipes: E.layers.pipes, inv: E.layers.hwSnap } : E.layers;
   const dxf = Core.buildDXF(model, {
     template: DXF_TEMPLATE, format, units: E.units, placement: E.placement,
-    x: E.x, y: E.y, z: E.z, rot: E.rot, block, layers: E.layers, invertPoints: E.invertPoints, splitHoles: E.splitHoles,
+    x: E.x, y: E.y, z: E.z, rot: E.rot, block, layers, invertPoints: E.invertPoints, splitHoles: E.splitHoles,
   });
   const name = `${block.replace(/[^A-Za-z0-9_\-]+/g, '_')}_${format === 'faces' ? '3DFACE' : '3D-SOLID'}.dxf`;
   const blob = new Blob([dxf], { type: 'application/dxf' });
@@ -578,6 +688,8 @@ class Viewer {
   buffer(arr) { const gl = this.gl, b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); return b; }
   setModel(mdl) {
     const gl = this.gl;
+    const kindChanged = (mdl.kind || 'pit') !== (this.kind || 'pit');
+    this.kind = mdl.kind || 'pit';
     if (this.bufs) for (const b of Object.values(this.bufs)) if (b && b.buf) for (const x of b.buf) gl.deleteBuffer(x);
     const tri = [], nor = [], col = [], lin = [], lcol = [];
     const add = (s, color, edgeColor) => {
@@ -624,7 +736,8 @@ class Viewer {
     };
     // refit when the model grows or shrinks a lot (e.g. kerb transitions switched on)
     const rad = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2;
-    if (!this.fitted || !(this.fitRad > 0) || rad > this.fitRad * 1.3 || rad < this.fitRad * 0.6) { this.fit(); this.fitted = true; }
+    if (kindChanged) { this.setView('iso'); markView('iso'); this.fitted = true; }
+    else if (!this.fitted || !(this.fitRad > 0) || rad > this.fitRad * 1.3 || rad < this.fitRad * 0.6) { this.fit(); this.fitted = true; }
     this.draw();
   }
   fit() {
@@ -636,7 +749,8 @@ class Viewer {
   }
   setView(v) {
     const d = Math.PI / 180;
-    const V = { iso: [-60, 28], plan: [-90, 89.9], front: [-90, 0], side: [0, 0] }[v];
+    // headwalls: look into the outlet (from downstream, slightly left)
+    const V = { iso: this.kind === 'headwall' ? [25, 30] : [-60, 28], plan: [-90, 89.9], front: [-90, 0], side: [0, 0] }[v];
     this.cam.th = V[0] * d; this.cam.ph = V[1] * d; this.cam.ortho = v !== 'iso';
     this.fit(); this.draw();
   }

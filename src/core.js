@@ -855,6 +855,135 @@
     }
   }
 
+  // ------------------------------------------------------- Civilmart headwalls
+  // Q-Seal table (Civilmart catalogue pp.30-31). [DN, A cut-out dia, B width over the wing
+  // toes, C overall length, D clear width between the wings at the back wall, E height,
+  // F wing thickness, G wing height at the toe, catalogue mass kg]
+  const HW_QSEAL = {
+    'HWQS-37C': [375, 500, 1490, 1000, 790, 840, 110, 420, 800],
+    'HWQS-4C': [450, 580, 1490, 1000, 790, 840, 110, 420, 780],
+    'HWQS-5C': [525, 660, 2120, 1460, 1100, 1130, 130, 960, 1810],
+    'HWQS-6C': [600, 752, 2120, 1460, 1100, 1130, 130, 960, 1810],
+    'HWQS-67C': [675, 850, 2120, 1460, 1100, 1330, 130, 960, 1700],
+    'HWQS-7C': [750, 930, 2120, 1460, 1100, 1330, 130, 960, 1930],
+    'HWQS-8C': [825, 1100, 2670, 1790, 1400, 1570, 130, 850, 1940],
+    'HWQS-9C': [900, 1100, 2670, 1790, 1400, 1570, 130, 850, 1940],
+    'HWQS-10C': [1050, 1240, 2670, 1790, 1400, 1570, 150, 850, 3120],
+    'HWP1-12C-TMR': [1200, 1500, 3690, 1800, 1800, 1900, 150, 1063, 2660],
+  };
+  // pipe headwalls: the catalogue lists only the pipe size and cut-out [DN, cut-out]
+  const HW_PIPE = {
+    HWP1: {
+      'HWP1-2C': [225, 290], 'HWP1-3C': [300, 450], 'HWP1-37C': [375, 530], 'HWP1-4C': [450, 600],
+      'HWP1-5C': [525, 720], 'HWP1-6C': [600, 770], 'HWP1-67C': [675, 900], 'HWP1-7C': [750, 920],
+      'HWP1-8C': [825, 1100], 'HWP1-9C': [900, 1100], 'HWP1-10C': [1050, 1330], 'HWP1-12C': [1200, 1500],
+      'HWP1-13C': [1350, 1650],
+    },
+    HWPL1: { 'HWPL1-3C': [300, 450], 'HWPL1-37C': [375, 530], 'HWPL1-4C': [450, 600] },
+  };
+  // same-DN Q-Seal envelope used for the pipe headwalls (DN1350: the TMR unit x 1.10)
+  const HW_ENV = { 225: 'HWQS-37C', 300: 'HWQS-37C', 375: 'HWQS-37C', 450: 'HWQS-4C', 525: 'HWQS-5C', 600: 'HWQS-6C',
+    675: 'HWQS-67C', 750: 'HWQS-7C', 825: 'HWQS-8C', 900: 'HWQS-9C', 1050: 'HWQS-10C', 1200: 'HWP1-12C-TMR', 1350: 'HWP1-12C-TMR' };
+  const HW_SERIES = {
+    qseal: { label: 'Q-Seal', codes: Object.keys(HW_QSEAL) },
+    hwp1: { label: 'Pipe headwall, heavy duty (HWP1)', codes: Object.keys(HW_PIPE.HWP1) },
+    hwpl1: { label: 'Pipe headwall, light duty (HWPL1)', codes: Object.keys(HW_PIPE.HWPL1) },
+  };
+  function headwallSpec(code) {
+    const r5 = (x) => Math.round(x / 5) * 5;
+    if (HW_QSEAL[code]) {
+      const [dn, A, B, C, D, E, F, G, mass] = HW_QSEAL[code];
+      return { code, series: 'qseal', qseal: true, dn, A, B, C, D, E, F, G, mass, indicative: false, envelope: null };
+    }
+    for (const [ser, tab] of Object.entries(HW_PIPE)) {
+      if (!tab[code]) continue;
+      const [dn, A] = tab[code], env = HW_ENV[dn], e = HW_QSEAL[env], s = dn === 1350 ? 1.1 : 1;
+      const sc = (v) => (s === 1 ? v : r5(v * s));
+      return { code, series: ser.toLowerCase(), qseal: false, dn, A, B: sc(e[2]), C: sc(e[3]), D: sc(e[4]), E: sc(e[5]), F: e[6], G: sc(e[7]),
+        mass: null, indicative: true, envelope: env + (s === 1 ? '' : ' × 1.10') };
+    }
+    throw new Error('Unknown headwall code ' + code);
+  }
+  // wing splay: slab thickness F, square-cut toe, B measured over the outer toe corners
+  function solveSplay(B, D, F, Lw) {
+    let lo = 0, hi = Math.PI / 3;
+    for (let i = 0; i < 100; i++) { const mid = (lo + hi) / 2; if (Lw * Math.tan(mid) + F * Math.cos(mid) < (B - D) / 2) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  }
+
+  // H: {code, seg, segPipe, stub (bool), stubLen, od, datum: 'invert'|'under'}
+  // Origin: underside, back (pipe) face, pipe centreline. +X downstream, +Y left, +Z up.
+  function buildHeadwall(H, wasm) {
+    const B = new Builder();
+    const live = [];
+    const M = (prim) => { const m = toManifold(wasm, prim); live.push(m); return m; };
+    const T = (m) => { live.push(m); return m; };
+    const warnings = [];
+    try {
+      const sp = headwallSpec(H.code);
+      const N = Math.max(16, (H.seg | 0) || 64);
+      const r5 = (x) => Math.round(x / 5) * 5;
+      const { A, C, D, E, F, G } = sp, Bw = sp.B;
+      // scaled off the catalogue drawing (drawn to scale for HWQS-7C): back-wall leaves and
+      // apron 0.92 F, 250 pour void, 90 of level wing top in front of the back wall
+      const tw = r5(0.92 * F), ta = tw, voidW = 250, flat = 90;
+      const Lb = sp.qseal ? 2 * tw + voidW : tw;
+      const Lw = C - Lb;
+      if (!(Lw > 200)) throw new Error('Headwall: back wall is deeper than the unit.');
+      const th = solveSplay(Bw, D, F, Lw), s = Math.sin(th), c = Math.cos(th);
+      const Wb = D + (2 * F) / c, Yti = D / 2 + Lw * Math.tan(th);
+      // cut-out invert: 20 above the underside (Q-Seal drawing); 10 below the apron top (pipe headwalls)
+      const z0 = sp.qseal ? 20 : ta - 10;
+      if (z0 + A > E - 50) throw new Error('Headwall: cut-out does not fit under the top of the back wall.');
+      const foot = [[0, -Wb / 2], [Lb, -Wb / 2], [C - F * s, -Bw / 2], [C, -Yti], [C, Yti], [C - F * s, Bw / 2], [Lb, Wb / 2], [0, Wb / 2]];
+      const body = M(B.vprism(foot, 0, E));
+      const xs = Lb + flat, k = (E - G) / (C - xs);
+      const prof = [[-10, -10], [C + 50, -10], [C + 50, G - k * 50], [xs, E], [-10, E]];
+      const top = M(B.prism([0, Bw, 0], [0, -2 * Bw, 0], [1, 0, 0], [0, 0, 1], prof));
+      let solid = T(body.intersect(top));
+      const cuts = [M(B.vprism([[Lb, -D / 2], [C, -Yti], [C + 100, -Yti], [C + 100, Yti], [C, Yti], [Lb, D / 2]], ta, E + 10))];
+      // cut-out: facets circumscribe the catalogue diameter, flat on the invert
+      const kf = 1 / Math.cos(Math.PI / N), rc = A / 2;
+      cuts.push(M(B.cyl([-10, 0, z0 + rc], [Lb, 0, z0 + rc], rc * kf, N)));
+      if (sp.qseal) cuts.push(M(B.box(tw, tw + voidW, -D / 2, D / 2, -10, E + 10)));
+      solid = T(solid.subtract(T(wasm.Manifold.union(cuts))));
+      if (solid.isEmpty()) throw new Error('The headwall solid came out empty.');
+      const structure = processManifold(solid, B.planes);
+      structure.genus = solid.genus();
+      // pipe stub through the back wall, sitting on the cut-out invert
+      const od = +H.od || RCP_OD[sp.dn] || sp.dn * 1.2;
+      if (od > A) warnings.push(`Pipe OD ${Math.round(od)} is larger than the ${A} cut-out.`);
+      if (od <= sp.dn) warnings.push('Pipe OD must be larger than the pipe size.');
+      const zPI = z0 + (od - sp.dn) / 2;          // pipe internal invert
+      const stubs = [];
+      if (H.stub && +H.stubLen > 0 && od > sp.dn) {
+        // same facet count as the cut-out, so the pipe sits inside it touching only the invert flat
+        const kp = 1 / Math.cos(Math.PI / N), zc = z0 + od / 2;
+        const x1 = -Math.max(50, +H.stubLen);
+        const o = M(B.cyl([x1, 0, zc], [Lb, 0, zc], (od / 2) * kp, N));
+        const i = M(B.cyl([x1 - 10, 0, zc], [Lb + 10, 0, zc], (sp.dn / 2) * kp, N));
+        const st = processManifold(T(o.subtract(i)), B.planes);
+        st.name = `DN${sp.dn} pipe`;
+        stubs.push(st);
+      }
+      if (sp.indicative) warnings.push(`Indicative: Civilmart lists only the pipe size and cut-out for ${sp.code}. The body is the ${sp.envelope} envelope with a single back wall.`);
+      if (sp.mass) {
+        const calc = (structure.volume / 1e9) * 2500;
+        if (Math.abs(calc - sp.mass) / sp.mass > 0.2) warnings.push(`Catalogue mass ${sp.mass} kg does not match these dimensions (${Math.round(calc)} kg at 2.5 t/m³) – check with Civilmart.`);
+      }
+      const inverts = [
+        { name: 'Pipe invert', label: 'PIPE INVERT', pos: [0, 0, zPI] },
+        { name: 'Cut-out invert', label: 'CUT-OUT INVERT', pos: [0, 0, z0] },
+        { name: 'Apron top at toe', label: 'APRON TOP', pos: [C, 0, ta] },
+      ];
+      const originZ = H.datum === 'under' ? 0 : zPI;
+      return { kind: 'headwall', structure, lintel: null, frame: null, grate: null, kerbs: [], stubs, inverts, warnings, originZ,
+        spec: Object.assign({}, sp, { tw, ta, Lb, Lw, th, Wb, Yti, z0, zPI, od, voidW }) };
+    } finally {
+      for (const m of live) { try { m.delete(); } catch (e) { /* ignore */ } }
+    }
+  }
+
   // --------------------------------------- mesh -> exact planar polygons
   // exact: optional double-precision vertex list of a mesh that went into manifold
   // without booleans; float32 positions are mapped back onto it.
@@ -1204,7 +1333,7 @@
       rec[v.idx] = `vertex $-1 -1 $-1 $${v.edge} $${v.pt} #`;
       rec[v.pt] = `point $-1 -1 $-1 ${fmt(p[0])} ${fmt(p[1])} ${fmt(p[2])} #`;
     }
-    const prod = 'Mosh Pit v1.0 ACIS Builder';
+    const prod = 'Mosh Pit v1.1 ACIS Builder';
     const lines = ['700 0 1 0', `@${prod.length} ${prod} @12 ACIS 32.0 NT @24 ${satDate(new Date())}`, '1 9.9999999999999995e-007 1e-010'];
     for (const r of rec) lines.push(r);
     lines.push('End-of-ACIS-data');
@@ -1292,9 +1421,10 @@
     const rot = ((+opts.rot || 0) * Math.PI) / 180, cr = Math.cos(rot), sr = Math.sin(rot);
     const plain = opts.placement === 'plain';
     const X = +opts.x || 0, Y = +opts.y || 0, Z = +opts.z || 0;
+    const oz = +model.originZ || 0;     // model Z of the base point (headwalls)
     const xf = plain
-      ? (p) => [X + k * (p[0] * cr - p[1] * sr), Y + k * (p[0] * sr + p[1] * cr), Z + k * p[2]]
-      : (p) => [k * p[0], k * p[1], k * p[2]];
+      ? (p) => [X + k * (p[0] * cr - p[1] * sr), Y + k * (p[0] * sr + p[1] * cr), Z + k * (p[2] - oz)]
+      : (p) => [k * p[0], k * p[1], k * (p[2] - oz)];
     const xfn = plain ? (n) => [n[0] * cr - n[1] * sr, n[0] * sr + n[1] * cr, n[2]] : (n) => [n[0], n[1], n[2]];
     const LO = opts.layers || {};
     const L = {
@@ -1327,7 +1457,7 @@
         const p = xf(iv.pos);
         ents += pointEntity(w, owner, layer, p);
         const th = 60 * k;
-        ents += textEntity(w, owner, layer, [p[0] + th, p[1] + th, p[2]], th, 'IL ' + iv.name.replace(/[\r\n%]/g, ' '));
+        ents += textEntity(w, owner, layer, [p[0] + th, p[1] + th, p[2]], th, (iv.label || 'IL ' + iv.name).replace(/[\r\n%]/g, ' '));
       }
     }
     let blockEnts = '', msEnts = '';
@@ -1357,5 +1487,5 @@
     return t.replace(/\r?\n/g, '\r\n');
   }
 
-  return { defaults, buildModel, buildDXF, toSAT, encodeSATLine, RCP_OD, KERBS, LINTEL, DS062, solidList, processManifold, Builder, toManifold, ngon };
+  return { defaults, buildModel, buildHeadwall, headwallSpec, HW_SERIES, buildDXF, toSAT, encodeSATLine, RCP_OD, KERBS, LINTEL, DS062, solidList, processManifold, Builder, toManifold, ngon };
 });

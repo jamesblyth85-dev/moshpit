@@ -1,9 +1,10 @@
-# Mosh Pit v1.0
+# Mosh Pit v1.1
 
-**IPWEA stormwater pits and manholes as ACIS 3D solids, straight into CAD.**
+**IPWEA stormwater pits and manholes, and Civilmart headwalls, as ACIS 3D solids, straight into CAD.**
 
-Mosh Pit is a single-page tool that builds Queensland IPWEA stormwater pits and manholes
-as **ACIS 3D solids in DXF** (R2010) for AutoCAD, Civil 3D and BricsCAD.
+Mosh Pit is a single-page tool that builds Queensland IPWEA stormwater pits and manholes,
+and Civilmart precast headwalls, as **ACIS 3D solids in DXF** (R2010) for AutoCAD, Civil 3D
+and BricsCAD.
 
 **Live tool:** open `index.html` (on GitHub Pages it is the page at this folder's URL).
 Everything runs in the browser: nothing is uploaded anywhere, it works offline once
@@ -22,6 +23,18 @@ loaded, and your last settings are remembered in the browser.
 - Export as hollow concrete structure or solid envelope, in mm or m, as a block or
   plain solids at given coordinates, plus a 3DFACE mesh fallback
 
+## Headwalls (Civilmart)
+
+Switch the panel to **Headwalls** to build Civilmart precast headwalls (catalogue pp.30–31):
+
+- **Q-Seal** HWQS-37C to HWQS-10C and the TMR unit HWP1-12C-TMR, from the catalogue
+  A–G dimensions: double back wall with a 250 pour void, splayed wings, apron
+- **Pipe headwalls** HWP1 (heavy duty) and HWPL1 (light duty): the catalogue gives only the
+  pipe size and cut-out, so the body is the same-size Q-Seal envelope with a single back wall
+  and these are marked indicative
+- Optional pipe stub sitting on the cut-out invert, snap points at the pipe invert, cut-out
+  invert and apron top, base point at the pipe invert or the underside on the back face
+
 ## Rebuilding from source
 
 The sources are in `src/`. With Node and Python 3:
@@ -36,7 +49,7 @@ python3 build.py      # writes ../index.html
 
 Dimensions follow the IPWEA Queensland standard drawings as interpreted for this tool.
 Check the output against the current standard drawings, the project drawings and the
-local council's requirements before relying on it. Not affiliated with or endorsed by IPWEA.
+local council's requirements before relying on it. Not affiliated with or endorsed by IPWEA or Civilmart.
 
 ## Third-party
 
