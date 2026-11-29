@@ -1,6 +1,6 @@
 // ===================================================================== UI
 const Core = window.PitCore;
-const STORE_KEY = 'pit-solid-builder-v5';
+const STORE_KEY = 'mosh-pit-v5';
 
 // Typical defaults. Circular chamber wall thickness / overall dia follow the
 // IPWEAQ DS-010 table pattern (W = D + 2t); base and roof thicknesses are
@@ -88,7 +88,7 @@ const defaultExport = () => ({
 
 let S = { P: preset('kerb'), E: defaultExport() };
 try {
-  let saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+  let saved = JSON.parse(localStorage.getItem(STORE_KEY) || localStorage.getItem('pit-solid-builder-v5') || 'null');   // keep settings saved under the old name
   if (!saved) {   // carry v4 settings over with flat floors
     saved = JSON.parse(localStorage.getItem('pit-solid-builder-v4') || 'null');
     if (saved && saved.P) { delete saved.P.floorFall; if (saved.P.bench) saved.P.bench.on = false; }

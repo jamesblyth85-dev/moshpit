@@ -1,4 +1,4 @@
-/* Pit / access chamber solid builder + ACIS (SAT 7.0) DXF writer.
+/* Mosh Pit: pit / access chamber solid builder + ACIS (SAT 7.0) DXF writer.
  * Geometry built in millimetres, Z up, Z = 0 at surface (top of walls / roof),
  * XY origin at the centre of the internal plan.
  * Works in the browser and in Node (UMD). Needs the manifold-3d wasm module.

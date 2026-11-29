@@ -1,5 +1,5 @@
 {
-  "name": "pit-solid-builder",
+  "name": "mosh-pit",
   "version": "1.0.0",
   "private": true,
   "description": "Builds IPWEA stormwater pits and manholes as ACIS 3D solids in DXF, in the browser",
