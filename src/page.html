@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pit &amp; Manhole 3D Solid Builder</title>
+<style>
+:root{
+  --paper:#f3f1ec; --panel:#fbfaf7; --ink:#1c1d1f; --ink2:#55585e; --ink3:#8a8d92;
+  --line:#dedad2; --line2:#ebe8e1; --accent:#0f6e76; --accent2:#0b5258; --accentSoft:#e2efef;
+  --warn:#9a4a00; --warnBg:#fff3e2; --err:#a3261b;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  --sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:14px/1.4 var(--sans)}
+button,input,select{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:400px 1fr;grid-template-rows:auto 1fr;height:100vh}
+header{grid-column:1/3;display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+header .mark{width:30px;height:30px;border-radius:7px;background:var(--accent);display:grid;place-items:center;flex:none}
+header h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.1px}
+header p{margin:0;color:var(--ink2);font-size:12.5px}
+header .sp{flex:1}
+header .ver{font:11.5px var(--mono);color:var(--ink3)}
+aside{overflow:auto;border-right:1px solid var(--line);background:var(--panel);padding:6px 0 30px}
+section{padding:12px 18px 14px;border-bottom:1px solid var(--line2)}
+section h2{font-size:11.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--ink2);margin:0 0 10px;font-weight:650;display:flex;align-items:center;gap:8px}
+section h2 .n{font:11px var(--mono);color:var(--accent);background:var(--accentSoft);border-radius:4px;padding:1px 5px;letter-spacing:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px}
+.grid.three{grid-template-columns:1fr 1fr 1fr}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f.wide{grid-column:1/-1}
+.f label{font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f label i{font-style:normal;color:var(--ink3)}
+.f input[type=number],.f input[type=text],.f select{width:100%;height:34px;border:1px solid var(--line);border-radius:7px;background:#fff;padding:0 9px;font-size:14px;outline:none;min-width:0}
+.f input[type=number]{font-family:var(--mono);font-size:13.5px}
+.f input:focus,.f select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accentSoft)}
+.seg{display:flex;background:#efece5;border-radius:8px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;border-radius:6px;padding:6px 8px;font-size:12.5px;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 9px;font:12px var(--mono);cursor:pointer;color:var(--ink2)}
+.chips button:hover{border-color:var(--accent);color:var(--accent)}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;user-select:none}
+.chk input{width:16px;height:16px;accent-color:var(--accent)}
+.hint{font-size:12px;color:var(--ink3);margin:8px 0 0;line-height:1.45}
+.pipe{border:1px solid var(--line);border-radius:10px;padding:10px 10px 10px;margin-bottom:9px;background:#fff}
+.pipe .ph{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.pipe .ph input{flex:1;border:0;border-bottom:1px dashed var(--line);font-weight:600;font-size:13.5px;padding:2px 0;background:transparent;outline:none;min-width:0}
+.pipe .ph input:focus{border-bottom-color:var(--accent)}
+.pipe .tag{font:11px var(--mono);padding:2px 6px;border-radius:4px;background:#f1eee7;color:var(--ink2);cursor:pointer;border:0}
+.pipe .tag.out{background:var(--accent);color:#fff}
+.pipe .x{border:0;background:transparent;color:var(--ink3);cursor:pointer;font-size:18px;line-height:1;padding:0 2px}
+.pipe .x:hover{color:var(--err)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;border-radius:8px;border:1px solid var(--line);background:#fff;padding:0 14px;cursor:pointer;font-weight:550}
+.btn:hover{border-color:var(--ink3)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent2)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.small{height:30px;font-size:12.5px;padding:0 10px}
+.dl{display:grid;gap:8px;margin-top:12px}
+main{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 15%,#fdfdfb 0%,#e9e7e1 70%,#dfdcd4 100%)}
+canvas#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#gl:active{cursor:grabbing}
+canvas#gizmo{position:absolute;left:12px;bottom:56px;width:70px;height:70px;pointer-events:none}
+.hud{position:absolute;top:12px;left:12px;background:rgba(251,250,247,.92);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:220px;max-width:min(340px,calc(100% - 24px));font-size:12.5px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.hud .t{font-weight:650;font-size:13px;margin-bottom:6px}
+.hud table{border-collapse:collapse;width:100%}
+.hud td{padding:2px 0;vertical-align:top}
+.hud td:first-child{color:var(--ink2);padding-right:12px;white-space:nowrap}
+.hud td:last-child{font-family:var(--mono);text-align:right;font-size:12px}
+.hud .sep td{border-top:1px solid var(--line2);padding-top:5px}
+.warns{margin-top:8px;display:grid;gap:4px}
+.warns div{background:var(--warnBg);color:var(--warn);border-radius:6px;padding:5px 8px;font-size:12px}
+.warns div.err{background:#fde9e7;color:var(--err)}
+.views{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;display:flex;gap:6px;background:rgba(251,250,247,.92);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:10px;padding:5px}
+.views button{border:0;background:transparent;border-radius:6px;padding:6px 10px;font-size:12.5px;cursor:pointer;color:var(--ink2);white-space:nowrap}
+.views button:hover{background:#efece5;color:var(--ink)}
+.views button.on{background:var(--ink);color:#fff}
+.views .div{width:1px;background:var(--line);margin:3px 2px}
+.busy{position:absolute;top:12px;right:12px;font:11.5px var(--mono);color:var(--ink3);background:rgba(251,250,247,.9);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2);font-size:13px}
+.legend{position:absolute;right:12px;bottom:14px;font-size:11.5px;color:var(--ink2);display:flex;gap:10px;background:rgba(251,250,247,.85);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend b{width:10px;height:10px;border-radius:2px;display:inline-block}
+.foot{padding:14px 18px;color:var(--ink3);font-size:11.5px;line-height:1.5}
+@media (max-width: 860px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto 46vh 1fr;height:auto;min-height:100vh}
+  header{grid-column:1}
+  main{grid-row:2;position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line)}
+  aside{grid-row:3;border-right:0;overflow:visible}
+  .hud{min-width:0;font-size:11px;padding:6px 8px;top:8px;left:8px}
+  .hud .t{font-size:12px;margin-bottom:3px}
+  .hud td:last-child{font-size:11px}
+  header{padding:8px 14px}
+  header p,header .ver{display:none}
+  header .mark{width:26px;height:26px}
+  .hud .hide-m{display:none}
+  .legend{display:none}
+  canvas#gizmo{bottom:52px}
+  .f input[type=number],.f input[type=text],.f select{font-size:16px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="mark"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="1.6"><path d="M2.5 6.5 9 3l6.5 3.5v7L9 17l-6.5-3.5z"/><path d="M2.5 6.5 9 10l6.5-3.5M9 10v7"/></svg></div>
+    <div><h1>Pit &amp; Manhole 3D Solid Builder</h1><p>IPWEAQ-style stormwater structures &rarr; DXF 3DSOLID (ACIS)</p></div>
+    <div class="sp"></div>
+    <div class="ver">mm &middot; Z up &middot; R2010 DXF</div>
+  </header>
+  <aside id="panel"></aside>
+  <main id="view">
+    <canvas id="gl"></canvas>
+    <canvas id="gizmo" width="140" height="140"></canvas>
+    <div class="hud" id="hud"><div class="t">Loading geometry kernel&hellip;</div></div>
+    <div class="busy" id="busy" hidden>building&hellip;</div>
+    <div class="views" id="views">
+      <button data-v="iso" class="on">Iso</button><button data-v="plan">Plan</button><button data-v="front">Front</button><button data-v="side">Side</button>
+      <span class="div"></span>
+      <button data-t="section">Cutaway</button><button data-t="grid">Surface</button>
+    </div>
+    <div class="legend"><span><b style="background:#c9c3b6"></b>Concrete</span><span><b style="background:#727d80"></b>Grate</span><span><b style="background:#c06a45"></b>Pipe stubs</span><span><b style="background:#d9932b"></b>Cut face</span></div>
+  </main>
+</div>
+<script>/*__CORE__*/</script>
+<script>/*__DATA__*/</script>
+<script type="module">/*__MANIFOLD__*/
+/*__UI__*/</script>
+</body>
+</html>
