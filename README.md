@@ -1,4 +1,4 @@
-# Mosh Pit v1.1
+# Mosh Pit v1.2
 
 **IPWEA stormwater pits and manholes, and Civilmart headwalls, as ACIS 3D solids, straight into CAD.**
 
@@ -22,6 +22,9 @@ loaded, and your last settings are remembered in the browser.
 - Pipe holes on any wall (square or skewed), pipe stubs, invert points
 - Export as hollow concrete structure or solid envelope, in mm or m, as a block or
   plain solids at given coordinates, plus a 3DFACE mesh fallback
+- Optional 2D plan view: the visible edges seen from straight above, as LINEs on their own
+  layer in a `<block>_PLAN` block, inserted at elevation 0 whatever the level of the model
+- Every 3D layer in the exported DXF is set not to plot; only the plan view layer plots
 
 ## Headwalls (Civilmart)
 

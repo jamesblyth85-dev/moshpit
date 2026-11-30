@@ -1892,7 +1892,7 @@ BLOCK_RECORD
 100
 AcDbSymbolTable
  70
-3
+%%NBLOCKREC%%
   0
 BLOCK_RECORD
   5
@@ -1953,6 +1953,7 @@ AcDbBlockTableRecord
 1
 281
 0
+%%EXTRA_BLOCK_RECORDS%%
   0
 ENDTAB
   0
@@ -2076,6 +2077,7 @@ AcDbEntity
 0
 100
 AcDbBlockEnd
+%%EXTRA_BLOCKS%%
   0
 ENDSEC
   0

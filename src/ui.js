@@ -83,8 +83,8 @@ function preset(type) {
 const defaultExport = () => ({
   units: 'm', x: 0, y: 0, z: 0, rot: 0, placement: 'block', block: '', blockAuto: true,
   layers: { struct: 'SW-PIT', pipes: 'SW-PIPE-STUB', inv: 'SW-PIT-INVERT', lintel: 'SW-PIT-LINTEL', grate: 'SW-PIT-GRATE', kerb: 'SW-KERB',
-    hw: 'SW-HEADWALL', hwSnap: 'SW-HEADWALL-SNAP' },
-  stubs: true, invertPoints: true, facets: 'normal', splitHoles: false,
+    hw: 'SW-HEADWALL', hwSnap: 'SW-HEADWALL-SNAP', plan: 'SW-PIT-PLAN', hwPlan: 'SW-HEADWALL-PLAN' },
+  stubs: true, invertPoints: true, facets: 'normal', splitHoles: false, planView: false,
 });
 
 // headwalls (Civilmart): series, product code, pipe stub, base point
@@ -426,17 +426,24 @@ function render() {
       txt('Invert point layer', 'E', 'layers.inv'),
       hasLintelOpt(P) && P.lintel.on && !roof ? txt('Lintel layer', 'E', 'layers.lintel') : null,
       P.grate.on && !roof && !circ ? txt('Grate layer', 'E', 'layers.grate') : null,
-      isKerbFam(P) && (P.lintel.on || P.type === 'anti') && P.kerb.on && !roof ? txt('Kerb layer', 'E', 'layers.kerb') : null),
-    h('div', { style: 'margin-top:10px;display:grid;gap:8px' }, chk('Invert points + labels', 'E', 'invertPoints', { noGeom: true }),
+      isKerbFam(P) && (P.lintel.on || P.type === 'anti') && P.kerb.on && !roof ? txt('Kerb layer', 'E', 'layers.kerb') : null,
+      E.planView ? txt('Plan view layer', 'E', 'layers.plan') : null),
+    h('div', { style: 'margin-top:10px;display:grid;gap:8px' }, chk('2D plan view block (at elevation 0)', 'E', 'planView', { noGeom: true }),
+      chk('Invert points + labels', 'E', 'invertPoints', { noGeom: true }),
       chk('Split faces with holes (compatibility mode)', 'E', 'splitHoles', { noGeom: true })),
     h('div', { class: 'dl' },
       h('button', { type: 'button', class: 'btn primary block', id: 'dlSolid', onclick: () => download('solid') }, dlIcon(), 'Download DXF – 3D solids'),
       h('button', { type: 'button', class: 'btn block', id: 'dlFaces', onclick: () => download('faces') }, 'Download DXF – 3DFACE mesh')),
+    h('p', { class: 'hint' }, planHint()),
     h('p', { class: 'hint' }, 'Solids are ACIS 3DSOLIDs in an R2010 DXF (AutoCAD, Civil 3D, BricsCAD). Use the 3DFACE mesh for software that can’t read ACIS, such as 12d. Block insertion point = ' + (isKerbFam(P) && !roof ? 'channel invert at the inlet (top of the pit walls) at the centre of the internal plan; top of kerb is ' + (P.type === 'anti' ? 'the kerb profile height plus the channel drop' : P.lintel.top) + ' above it.' : 'top of structure at the centre of the internal plan.')),
   ];
   panel.append(sec('Placement & export', '6', ...s6));
   panel.append(h('div', { class: 'foot' }, 'Geometry: walls, flat floor and base, roof slab, access opening, DS-061 lintel and inlet tray, DS-062 grate and frame, RS-080 kerb & channel transitions and apron, pipe penetrations and benching. Not modelled: road grade and crossfall (everything is level), the grate crossfall, hinge pins, step irons, reinforcement. Pipe holes are faceted polygons and every solid is built from planar faces (faceting tolerance shown in the summary).'));
 }
+const planHint = () => (S.E.planView
+  ? 'Plan view: the visible edges seen from straight above, as LINEs on their own layer in a <block>_PLAN block, inserted at elevation 0 whatever the Z of the model. All 3D layers are set not to plot, so only the plan view plots.'
+  : 'All 3D layers are set not to plot. Tick the plan view to add 2D linework that does.');
+
 // ---------------------------------------------------------- headwall panel
 function renderHeadwall() {
   const H = S.H, E = S.E;
@@ -485,12 +492,15 @@ function renderHeadwall() {
       E.placement === 'block' ? txt('Block name', 'E', 'block', { placeholder: autoBlockName(), after: () => { S.E.blockAuto = !S.E.block; } }) : null,
       sel('Curve facets', 'E', 'facets', [['coarse', 'Coarse (32)'], ['normal', 'Normal (64)'], ['fine', 'Fine (96)']], { rerender: false }),
       txt('Headwall layer', 'E', 'layers.hw'), txt('Pipe stub layer', 'E', 'layers.pipes'),
-      txt('Snap point layer', 'E', 'layers.hwSnap')),
-    h('div', { style: 'margin-top:10px;display:grid;gap:8px' }, chk('Snap points + labels', 'E', 'invertPoints', { noGeom: true }),
+      txt('Snap point layer', 'E', 'layers.hwSnap'),
+      E.planView ? txt('Plan view layer', 'E', 'layers.hwPlan') : null),
+    h('div', { style: 'margin-top:10px;display:grid;gap:8px' }, chk('2D plan view block (at elevation 0)', 'E', 'planView', { noGeom: true }),
+      chk('Snap points + labels', 'E', 'invertPoints', { noGeom: true }),
       chk('Split faces with holes (compatibility mode)', 'E', 'splitHoles', { noGeom: true })),
     h('div', { class: 'dl' },
       h('button', { type: 'button', class: 'btn primary block', id: 'dlSolid', onclick: () => download('solid') }, dlIcon(), 'Download DXF – 3D solids'),
       h('button', { type: 'button', class: 'btn block', id: 'dlFaces', onclick: () => download('faces') }, 'Download DXF – 3DFACE mesh')),
+    h('p', { class: 'hint' }, planHint()),
     h('p', { class: 'hint' }, `+X runs downstream (out of the pipe), +Y to the left looking downstream, +Z up; rotation turns +X. Insertion point = ${H.datum === 'under' ? 'underside' : 'pipe invert'} at the back face on the pipe centreline. Snap points: pipe invert, cut-out invert and apron top at the toe.`),
   ];
   panel.append(sec('Placement & export', '3', ...s3));
@@ -632,10 +642,10 @@ function download(format) {
   if (!model) return;
   const E = S.E;
   const block = (E.block || autoBlockName()).trim();
-  const layers = model.kind === 'headwall' ? { struct: E.layers.hw, pipes: E.layers.pipes, inv: E.layers.hwSnap } : E.layers;
+  const layers = model.kind === 'headwall' ? { struct: E.layers.hw, pipes: E.layers.pipes, inv: E.layers.hwSnap, plan: E.layers.hwPlan } : E.layers;
   const dxf = Core.buildDXF(model, {
     template: DXF_TEMPLATE, format, units: E.units, placement: E.placement,
-    x: E.x, y: E.y, z: E.z, rot: E.rot, block, layers, invertPoints: E.invertPoints, splitHoles: E.splitHoles,
+    x: E.x, y: E.y, z: E.z, rot: E.rot, block, layers, invertPoints: E.invertPoints, splitHoles: E.splitHoles, planView: !!E.planView,
   });
   const name = `${block.replace(/[^A-Za-z0-9_\-]+/g, '_')}_${format === 'faces' ? '3DFACE' : '3D-SOLID'}.dxf`;
   const blob = new Blob([dxf], { type: 'application/dxf' });

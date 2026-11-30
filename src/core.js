@@ -1333,10 +1333,130 @@
       rec[v.idx] = `vertex $-1 -1 $-1 $${v.edge} $${v.pt} #`;
       rec[v.pt] = `point $-1 -1 $-1 ${fmt(p[0])} ${fmt(p[1])} ${fmt(p[2])} #`;
     }
-    const prod = 'Mosh Pit v1.1 ACIS Builder';
+    const prod = 'Mosh Pit v1.2 ACIS Builder';
     const lines = ['700 0 1 0', `@${prod.length} ${prod} @12 ACIS 32.0 NT @24 ${satDate(new Date())}`, '1 9.9999999999999995e-007 1e-010'];
     for (const r of rec) lines.push(r);
     lines.push('End-of-ACIS-data');
+    return lines;
+  }
+
+  // --------------------------------------------- 2D plan view (top-down snapshot)
+  // Visible feature edges of every solid seen from straight above, projected onto Z = 0.
+  // Feature edge = crease (faces meet at more than 20 deg) or silhouette (one face looks up,
+  // the other does not). Each edge is clipped against every non-vertical triangle that lies
+  // above it; collinear overlapping pieces are merged. Returns [[x0, y0, x1, y1], ...] (model mm).
+  function planLines(model) {
+    const sols = solidList(model).map(([, s]) => s);
+    const tris = [];
+    let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
+    for (const s of sols) {
+      const V = s.V, TV = s.TV;
+      for (let t = 0; t < s.nt; t++) {
+        let a = TV[t * 3], b = TV[t * 3 + 1], c = TV[t * 3 + 2];
+        const ax = V[a * 3], ay = V[a * 3 + 1], az = V[a * 3 + 2];
+        const ux = V[b * 3] - ax, uy = V[b * 3 + 1] - ay, uz = V[b * 3 + 2] - az;
+        const vx = V[c * 3] - ax, vy = V[c * 3 + 1] - ay, vz = V[c * 3 + 2] - az;
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const nl = Math.hypot(nx, ny, nz);
+        if (!(nl > 0) || Math.abs(nz) / nl < 1e-6) continue;   // vertical faces have no area in plan
+        if (nz < 0) { const q = b; b = c; c = q; }                  // counter-clockwise in plan
+        const X = [V[a * 3], V[b * 3], V[c * 3]], Y = [V[a * 3 + 1], V[b * 3 + 1], V[c * 3 + 1]];
+        // inward edge normals (unit) and offsets
+        const E = [];
+        for (let i = 0; i < 3; i++) {
+          const j = (i + 1) % 3, ex = X[j] - X[i], ey = Y[j] - Y[i], el = Math.hypot(ex, ey);
+          E.push([-ey / el, ex / el, (-ey / el) * X[i] + (ex / el) * Y[i]]);
+        }
+        const tr = { E, ax, ay, az, gx: -nx / nz, gy: -ny / nz,
+          x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y), zmax: Math.max(V[a * 3 + 2], V[b * 3 + 2], V[c * 3 + 2]), stamp: -1 };
+        tris.push(tr);
+        gx0 = Math.min(gx0, tr.x0); gy0 = Math.min(gy0, tr.y0); gx1 = Math.max(gx1, tr.x1); gy1 = Math.max(gy1, tr.y1);
+      }
+    }
+    // uniform grid over the triangles' plan extents
+    const NG = 96, cw = Math.max(1, (gx1 - gx0) / NG), chh = Math.max(1, (gy1 - gy0) / NG);
+    const cell = (x, y) => [Math.max(0, Math.min(NG - 1, Math.floor((x - gx0) / cw))), Math.max(0, Math.min(NG - 1, Math.floor((y - gy0) / chh)))];
+    const grid = Array.from({ length: NG * NG }, () => []);
+    tris.forEach((tr) => {
+      const [i0, j0] = cell(tr.x0, tr.y0), [i1, j1] = cell(tr.x1, tr.y1);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) grid[j * NG + i].push(tr);
+    });
+    const EPS2 = 1e-3, EPSZ = 0.01, cosCrease = Math.cos((20 * Math.PI) / 180);
+    const out = [];
+    let stamp = 0;
+    for (const s of sols) {
+      const V = s.V, nv = V.length / 3, em = new Map();
+      for (const f of s.faces) for (const loop of f.loops) for (let k = 0; k < loop.length; k++) {
+        const a = loop[k], b = loop[(k + 1) % loop.length], key = a < b ? a * nv + b : b * nv + a;
+        const e = em.get(key); if (e) e.n.push(f.n); else em.set(key, { a: Math.min(a, b), b: Math.max(a, b), n: [f.n] });
+      }
+      for (const e of em.values()) {
+        if (e.n.length === 2) {
+          const [n1, n2] = e.n;
+          const crease = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2] < cosCrease;
+          const sil = (n1[2] > 1e-6) !== (n2[2] > 1e-6);
+          if (!crease && !sil) continue;
+        }
+        const x0 = V[e.a * 3], y0 = V[e.a * 3 + 1], z0 = V[e.a * 3 + 2];
+        const dx = V[e.b * 3] - x0, dy = V[e.b * 3 + 1] - y0, dz = V[e.b * 3 + 2] - z0;
+        if (Math.hypot(dx, dy) < 0.01) continue;                 // vertical edge: a point in plan
+        const zTop = Math.max(z0, z0 + dz);
+        const [i0, j0] = cell(Math.min(x0, x0 + dx), Math.min(y0, y0 + dy)), [i1, j1] = cell(Math.max(x0, x0 + dx), Math.max(y0, y0 + dy));
+        stamp++;
+        const occ = [];
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const tr of grid[j * NG + i]) {
+          if (tr.stamp === stamp) continue;
+          tr.stamp = stamp;
+          if (tr.zmax < Math.min(z0, z0 + dz) - EPSZ && tr.zmax < zTop - EPSZ) continue;
+          let t0 = 0, t1 = 1, ok = true;
+          for (const [ex, ey, ec] of tr.E) {
+            const A = ex * x0 + ey * y0 - ec - EPS2, B = ex * dx + ey * dy;
+            if (Math.abs(B) < 1e-15) { if (A < 0) { ok = false; break; } continue; }
+            const tt = -A / B;
+            if (B > 0) t0 = Math.max(t0, tt); else t1 = Math.min(t1, tt);
+            if (t0 >= t1) { ok = false; break; }
+          }
+          if (!ok) continue;
+          // height of the triangle over the edge minus the edge height: F0 + F1 t
+          const F0 = tr.az + tr.gx * (x0 - tr.ax) + tr.gy * (y0 - tr.ay) - z0 - EPSZ;
+          const F1 = tr.gx * dx + tr.gy * dy - dz;
+          let a = t0, b = t1;
+          if (Math.abs(F1) < 1e-12) { if (F0 <= 0) continue; }
+          else { const tt = -F0 / F1; if (F1 > 0) a = Math.max(a, tt); else b = Math.min(b, tt); }
+          if (b - a > 1e-9) occ.push([a, b]);
+        }
+        occ.sort((p, q) => p[0] - q[0]);
+        let cur = 0;
+        const L = Math.hypot(dx, dy);
+        const emit = (ta, tb) => { if ((tb - ta) * L > 0.05) out.push([x0 + dx * ta, y0 + dy * ta, x0 + dx * tb, y0 + dy * tb]); };
+        for (const [a, b] of occ) { if (a > cur) emit(cur, a); cur = Math.max(cur, b); if (cur >= 1) break; }
+        if (cur < 1) emit(cur, 1);
+      }
+    }
+    // merge collinear overlapping pieces
+    const recs = out.map(([x0, y0, x1, y1]) => {
+      let ux = x1 - x0, uy = y1 - y0;
+      const l = Math.hypot(ux, uy); ux /= l; uy /= l;
+      if (uy < -1e-12 || (Math.abs(uy) <= 1e-12 && ux < 0)) { ux = -ux; uy = -uy; }
+      // direction quantised so lines that differ only by rounding sort together
+      const th = Math.round(Math.atan2(uy, ux) * 1e6) % Math.round(Math.PI * 1e6), c = -uy * x0 + ux * y0;
+      const s0 = ux * x0 + uy * y0, s1 = ux * x1 + uy * y1;
+      return { th, c, ux, uy, s0: Math.min(s0, s1), s1: Math.max(s0, s1) };
+    });
+    recs.sort((p, q) => p.th - q.th || p.c - q.c);
+    const lines = [];
+    for (let i = 0; i < recs.length;) {
+      const g = [recs[i]];
+      let j = i + 1;
+      while (j < recs.length && recs[j].th === recs[i].th && Math.abs(recs[j].c - recs[j - 1].c) < 1e-3) g.push(recs[j++]);
+      i = j;
+      g.sort((p, q) => p.s0 - q.s0);
+      const r = g[0];
+      let a = r.s0, b = r.s1;
+      const put = () => lines.push([r.ux * a - r.uy * r.c, r.uy * a + r.ux * r.c, r.ux * b - r.uy * r.c, r.uy * b + r.ux * r.c]);
+      for (const q of g.slice(1)) { if (q.s0 <= b + 1e-3) b = Math.max(b, q.s1); else { put(); a = q.s0; b = q.s1; } }
+      put();
+    }
     return lines;
   }
 
@@ -1393,6 +1513,10 @@
     }
     return parts.join('');
   }
+  function lineEntity(w, owner, layer, a, b) {
+    return tag(0, 'LINE') + tag(5, w.handle()) + tag(330, owner) + tag(100, 'AcDbEntity') + tag(8, layer) +
+      tag(100, 'AcDbLine') + tag(10, fmt(a[0])) + tag(20, fmt(a[1])) + tag(30, '0.0') + tag(11, fmt(b[0])) + tag(21, fmt(b[1])) + tag(31, '0.0');
+  }
   function pointEntity(w, owner, layer, p) {
     return tag(0, 'POINT') + tag(5, w.handle()) + tag(330, owner) + tag(100, 'AcDbEntity') + tag(8, layer) +
       tag(100, 'AcDbPoint') + tag(10, fmt(p[0])) + tag(20, fmt(p[1])) + tag(30, fmt(p[2]));
@@ -1434,8 +1558,9 @@
       lintel: cleanName(LO.lintel, 'PIT-LINTEL'),
       grate: cleanName(LO.grate, 'PIT-GRATE'),
       kerb: cleanName(LO.kerb, 'KERB'),
+      plan: cleanName(LO.plan, 'PIT-PLAN'),
     };
-    const COL = { struct: 8, lintel: 9, grate: 3, pipes: 5, inv: 1, kerb: 253 };
+    const COL = { struct: 8, lintel: 9, grate: 3, pipes: 5, inv: 1, kerb: 253, plan: 7 };
     const used = new Map();
     const useLayer = (key) => { if (!used.has(L[key])) used.set(L[key], COL[key]); return L[key]; };
     useLayer('struct');
@@ -1468,10 +1593,33 @@
         tag(100, 'AcDbBlockReference') + tag(2, blockName) + tag(10, fmt(X)) + tag(20, fmt(Y)) + tag(30, fmt(Z)) +
         (rot ? tag(50, fmt(+opts.rot)) : '');
     }
+    // 2D plan view: its own block of LINEs on its own layer, inserted at elevation 0 (inside the
+    // pit block, with an insert offset that cancels the pit block's Z)
+    let extraBR = '', extraBlocks = '', nBR = 3;
+    const plan = opts.planView ? planLines(model) : null;
+    if (plan) {
+      const pName = cleanName(blockName + '_PLAN', 'PLAN');
+      const layer = useLayer('plan');
+      const brH = w.handle(), bH = w.handle(), eH = w.handle();
+      let pe = '';
+      for (const [x0, y0, x1, y1] of plan) pe += lineEntity(w, brH, layer, [k * x0, k * y0], [k * x1, k * y1]);
+      extraBR = tag(0, 'BLOCK_RECORD') + tag(5, brH) + tag(330, '9') + tag(100, 'AcDbSymbolTableRecord') + tag(100, 'AcDbBlockTableRecord') +
+        tag(2, pName) + tag(340, '0') + tag(70, 0) + tag(280, 1) + tag(281, 0);
+      extraBlocks = tag(0, 'BLOCK') + tag(5, bH) + tag(330, brH) + tag(100, 'AcDbEntity') + tag(8, '0') + tag(100, 'AcDbBlockBegin') +
+        tag(2, pName) + tag(70, 0) + tag(10, '0.0') + tag(20, '0.0') + tag(30, '0.0') + tag(3, pName) + tag(1, '') + pe +
+        tag(0, 'ENDBLK') + tag(5, eH) + tag(330, brH) + tag(100, 'AcDbEntity') + tag(8, '0') + tag(100, 'AcDbBlockEnd');
+      nBR = 4;
+      const ins = (owner, x, y, z, r) => tag(0, 'INSERT') + tag(5, w.handle()) + tag(330, owner) + tag(100, 'AcDbEntity') + tag(8, layer) +
+        tag(100, 'AcDbBlockReference') + tag(2, pName) + tag(10, fmt(x)) + tag(20, fmt(y)) + tag(30, fmt(z)) + (r ? tag(50, fmt(r)) : '');
+      if (plain) msEnts += ins(MS, X, Y, 0, +opts.rot || 0);
+      else blockEnts += ins(BR, 0, 0, -Z, 0);
+    }
+    // every 3D / reference layer is set not to plot; only the 2D plan view layer plots
+    const plotLayers = new Set([L.plan]);
     let lt = '';
     for (const [name, color] of used) {
       lt += tag(0, 'LAYER') + tag(5, w.handle()) + tag(330, '1') + tag(100, 'AcDbSymbolTableRecord') + tag(100, 'AcDbLayerTableRecord') +
-        tag(2, name) + tag(70, 0) + tag(62, color) + tag(6, 'Continuous') + tag(370, -3) + tag(390, '13') + tag(347, '21');
+        tag(2, name) + tag(70, 0) + tag(62, color) + tag(6, 'Continuous') + tag(290, plotLayers.has(name) ? 1 : 0) + tag(370, -3) + tag(390, '13') + tag(347, '21');
     }
     let t = opts.template;
     const rep = (ph, v) => { t = t.split(ph).join(v); };
@@ -1481,11 +1629,14 @@
     rep('%%BLOCK%%', blockName);
     rep('%%HANDSEED%%', w.next());
     rep('%%LAYERS%%\n', lt);
+    rep('%%NBLOCKREC%%', String(nBR));
+    rep('%%EXTRA_BLOCK_RECORDS%%\n', extraBR);
+    rep('%%EXTRA_BLOCKS%%\n', extraBlocks);
     // entity placeholders sit on their own line; insert them last
     rep('%%BLOCK_ENTS%%\n', blockEnts);
     rep('%%MS_ENTS%%\n', msEnts);
     return t.replace(/\r?\n/g, '\r\n');
   }
 
-  return { defaults, buildModel, buildHeadwall, headwallSpec, HW_SERIES, buildDXF, toSAT, encodeSATLine, RCP_OD, KERBS, LINTEL, DS062, solidList, processManifold, Builder, toManifold, ngon };
+  return { defaults, buildModel, buildHeadwall, planLines, headwallSpec, HW_SERIES, buildDXF, toSAT, encodeSATLine, RCP_OD, KERBS, LINTEL, DS062, solidList, processManifold, Builder, toManifold, ngon };
 });
