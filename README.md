@@ -1,10 +1,10 @@
-# Mosh Pit v1.2
+# Mosh Pit v1.3
 
-**IPWEA stormwater pits and manholes, and Civilmart headwalls, as ACIS 3D solids, straight into CAD.**
+**IPWEA stormwater pits and manholes, Civilmart headwalls and Humes concrete pipes, as ACIS 3D solids, straight into CAD.**
 
 Mosh Pit is a single-page tool that builds Queensland IPWEA stormwater pits and manholes,
-and Civilmart precast headwalls, as **ACIS 3D solids in DXF** (R2010) for AutoCAD, Civil 3D
-and BricsCAD.
+Civilmart precast headwalls and Humes steel reinforced concrete pipes as **ACIS 3D solids in
+DXF** (R2010) for AutoCAD, Civil 3D and BricsCAD.
 
 **Live tool:** open `index.html` (on GitHub Pages it is the page at this folder's URL).
 Everything runs in the browser: nothing is uploaded anywhere, it works offline once
@@ -38,6 +38,26 @@ Switch the panel to **Headwalls** to build Civilmart precast headwalls (catalogu
 - Optional pipe stub sitting on the cut-out invert, snap points at the pipe invert, cut-out
   invert and apron top, base point at the pipe invert or the underside on the back face
 
+## Pipes (Humes RCP)
+
+Switch the panel to **Pipes** to build a reinforced concrete pipe from the Humes *Concrete Pipe
+Reference Manual*. Pick the joint type, then the load class, then the size:
+
+- **Flush joint** (Table 3.1, DN300–DN3600): interlocking stepped joint, optional external band
+  shown in its installed position over the downstream joint
+- **RRJ belled socket** (Table 4.2, DN300–DN1800): every socket profile in the table
+  (pipe OD, socket OD A, bell length G, taper H), optional rubber ring on the spigot
+- **RRJ in-wall / skid joint** (Table 4.3, DN1200–DN3600), optional rubber ring
+- Load classes 2, 3, 4 (standard) and 6, 8, 10 (super), with the table ID, OD and mass, the
+  Table 2.1 test loads, joint deflection, laying gaps and jointing loads in the summary
+- Effective length (2.44 m or 3.0 m by default) and grade; base point at the internal invert at
+  the socket shoulder, snap points at both inverts, the obvert and the next pipe's insertion point
+
+Barrel ID and OD and the socket dimensions are the table values. The joint details (flush joint
+interlock, socket bore, spigot groove, in-wall recess, ring) are proportioned from the manual's
+joint figures and are indicative. Jointed pipes have been checked not to clash at zero, nominal
+and maximum laying gaps for every size and class.
+
 ## Rebuilding from source
 
 The sources are in `src/`. With Node and Python 3:
@@ -52,7 +72,7 @@ python3 build.py      # writes ../index.html
 
 Dimensions follow the IPWEA Queensland standard drawings as interpreted for this tool.
 Check the output against the current standard drawings, the project drawings and the
-local council's requirements before relying on it. Not affiliated with or endorsed by IPWEA or Civilmart.
+local council's requirements before relying on it. Not affiliated with or endorsed by IPWEA, Civilmart or Humes.
 
 ## Third-party
 

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mosh Pit v1.2 &middot; IPWEA pits as 3D solids</title>
-<meta name="description" content="Mosh Pit: build IPWEA stormwater pits and manholes, and Civilmart headwalls, as ACIS 3D solids in DXF, in the browser.">
+<title>Mosh Pit v1.3 &middot; pits, headwalls and pipes as 3D solids</title>
+<meta name="description" content="Mosh Pit: build IPWEA stormwater pits and manholes, Civilmart headwalls and Humes concrete pipes as ACIS 3D solids in DXF, in the browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f2b705'/%3E%3Cg fill='none' stroke='%232b2d31' stroke-width='2.6' stroke-linejoin='round'%3E%3Cpath d='M6 11.5 16 6l10 5.5v10L16 27 6 21.5z'/%3E%3Cpath d='M6 11.5 16 17l10-5.5M16 17v10'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root{
@@ -133,7 +133,7 @@ footer b{font-weight:600;color:#c9ccd1}
   <header>
     <div class="brand">
       <div class="mark"><svg width="20" height="20" viewBox="0 0 18 18" fill="none" stroke="#2b2d31" stroke-width="1.7" stroke-linejoin="round"><path d="M2.5 6.5 9 3l6.5 3.5v7L9 17l-6.5-3.5z"/><path d="M2.5 6.5 9 10l6.5-3.5M9 10v7"/></svg></div>
-      <div><h1>Mosh <span>Pit</span><em class="v">v1.2</em></h1><p>IPWEA pits &amp; manholes, Civilmart headwalls &rarr; DXF 3D solids (ACIS)</p></div>
+      <div><h1>Mosh <span>Pit</span><em class="v">v1.3</em></h1><p>IPWEA pits &amp; manholes, Civilmart headwalls, Humes RCP &rarr; DXF 3D solids (ACIS)</p></div>
     </div>
     <div class="sp"></div>
     <div class="meta"><div class="ver">mm &middot; Z up &middot; R2010 DXF</div></div>
@@ -149,9 +149,9 @@ footer b{font-weight:600;color:#c9ccd1}
       <span class="div"></span>
       <button data-t="section">Cutaway</button><button data-t="grid">Surface</button>
     </div>
-    <div class="legend"><span><b style="background:#d2d4d6"></b>Concrete</span><span class="lg-grate"><b style="background:#45484e"></b>Grate</span><span><b style="background:#7f8a96"></b>Pipe stubs</span><span><b style="background:#f2b705"></b>Cut face</span></div>
+    <div class="legend"><span><b style="background:#d2d4d6"></b>Concrete</span><span class="lg-grate"><b style="background:#45484e"></b>Grate</span><span class="lg-pipe"><b style="background:#7f8a96"></b>Pipe stubs</span><span><b style="background:#f2b705"></b>Cut face</span></div>
   </main>
-  <footer><span><b>Mosh Pit</b> v1.2</span><span>Created by James Blyth using Claude</span></footer>
+  <footer><span><b>Mosh Pit</b> v1.3</span><span>Created by James Blyth using Claude</span></footer>
 </div>
 <script>/* Mosh Pit: pit / access chamber solid builder + ACIS (SAT 7.0) DXF writer.
  * Geometry built in millimetres, Z up, Z = 0 at surface (top of walls / roof),
@@ -1139,6 +1139,187 @@ footer b{font-weight:600;color:#c9ccd1}
     }
   }
 
+
+  // ------------------------------------------------ reinforced concrete pipes (Humes)
+  // Humes Concrete Pipe Reference Manual: Table 3.1 (FJ), 4.2 (RRJ belled socket), 4.3 (RRJ in-wall).
+  // DN: [[OD, [ID,kg] x classes 2,3,4,6,8,10 (0 = not supplied), A, G, H (belled socket)], ...] one entry per profile
+  const RCP = {
+    fj: { 300:[[362,[300,205,300,205,300,210,290,235,280,260,268,295]]], 375:[[445,[375,280,375,285,375,290,363,330,355,360,343,395]]], 450:[[534,[450,400,450,405,450,415,444,445,438,465,418,545]]], 525:[[616,[534,465,518,545,502,625,502,625,502,630,486,705]]], 600:[[698,[610,565,600,625,586,705,586,710,570,800,554,885]]], 675:[[781,[685,690,679,735,661,850,661,860,637,1005,615,1135]]], 750:[[864,[762,815,756,865,730,1045,730,1055,714,1170,682,1385]]], 825:[[946,[838,945,832,1000,806,1205,806,1215,782,1400,754,1605]]], 900:[[1029,[915,1090,903,1200,883,1370,883,1390,851,1655,795,2085]]], 1050:[[1194,[1066,1420,1054,1550,1026,1830,1026,1855,966,2430,926,2775]]], 1200:[[1359,[1219,1775,1207,1925,1179,2245,1171,2355,1109,3045,1059,3580]]], 1350:[[1524,[1372,2165,1360,2340,1332,2700,1292,3230,1242,3830,1202,4335]]], 1500:[[1676,[1524,2405,1504,2710,1468,3245,1424,3860,1374,4590,1324,5230]]], 1650:[[1842,[1676,2885,1656,3220,1620,3820,1576,4495,1516,5450,1476,6065]]], 1800:[[2006,[1828,3375,1808,3745,1772,4400,1718,5295,1668,6200,1628,6855]]], 1950:[[2198,[1994,4200,1982,4515,1944,5225,1904,5980,1834,7340,1794,8040]]], 2100:[[2388,[2160,5215,2136,5655,2110,6205,2050,7535,1990,8715,1960,9335]]], 2250:[[2530,[2250,8140,0,0,0,0,0,0,0,0,0,0]],[2550,[0,0,2250,8775,2250,9165,0,0,0,0,0,0]],[2718,[0,0,0,0,0,0,2250,14195,0,0,0,0]],[2742,[0,0,0,0,0,0,0,0,2250,15050,0,0]],[2850,[0,0,0,0,0,0,0,0,0,0,2250,18640]]], 2400:[[2718,[2438,8795,0,0,0,0,0,0,0,0,0,0]],[2742,[0,0,2438,9640,0,0,0,0,0,0,0,0]],[2768,[0,0,0,0,2438,10850,0,0,0,0,0,0]],[3060,[0,0,0,0,0,0,2438,20620,2438,20715,2438,20855]]], 2700:[[3030,[2700,11460,2700,11585,0,0,0,0,0,0,0,0]],[3060,[0,0,0,0,2700,13115,0,0,0,0,0,0]],[3410,[0,0,0,0,0,0,2700,21250,2700,21340,2700,21490]]], 3000:[[3410,[3060,13750,0,0,0,0,0,0,0,0,0,0]],[3460,[0,0,3060,15835,3060,16510,0,0,0,0,0,0]],[4010,[0,0,0,0,0,0,3060,32700,3060,32800,3060,32950]]], 3300:[[3900,[3300,21110,3300,21240,3300,21350,0,0,0,0,0,0]]], 3600:[[4240,[3600,24535,3600,24700,3600,24820,0,0,0,0,0,0]]] },
+    bs: { 300:[[362,[300,220,300,220,300,240,288,250,280,280,268,310],451,76,89],[381,[304,280,304,280,304,280,304,285,298,305,284,340],470,114,114],[400,[300,370,300,375,300,375,300,375,300,380,300,380],508,114,114]], 375:[[445,[375,305,375,310,375,315,355,345,351,395,343,420],540,80,95],[457,[381,340,381,345,381,345,375,370,361,425,357,430],546,114,114],[496,[380,545,380,545,380,545,380,545,380,545,380,550],622,121,133]], 450:[[534,[450,435,450,440,450,450,438,480,438,500,418,580],622,114,114],[560,[450,605,450,610,450,615,450,615,450,615,444,640],694,147,116],[597,[457,800,457,805,457,805,457,805,457,810,457,810],749,133,190]], 525:[[616,[534,515,518,595,518,675,502,680,502,685,486,755],711,133,133],[636,[534,650,534,650,534,655,534,655,524,715,510,785],762,133,133],[666,[530,880,530,880,530,880,530,890,530,895,530,895],822,140,133]], 600:[[698,[610,625,598,685,598,765,586,770,570,860,554,945],797,133,133],[724,[610,815,610,820,610,820,610,830,600,895,578,1015],851,133,133],[762,[610,1130,610,1135,610,1135,610,1140,610,1145,610,1150],932,143,152]], 675:[[781,[685,760,673,805,673,920,653,930,645,1030,615,1205],886,133,133],[784,[680,845,680,855,680,860,670,930,648,1070,616,1255],915,176,133],[820,[680,1175,680,1180,680,1185,680,1190,680,1200,656,1350],988,196,146]], 750:[[864,[760,940,744,985,744,1170,728,1125,712,1290,680,1500],997,143,152],[860,[750,955,750,1000,750,1010,734,1125,710,1295,680,1485],996,196,118],[890,[762,1145,762,1150,762,1160,762,1170,738,1340,706,1560],1033,143,152],[914,[762,1380,762,1385,762,1390,762,1395,762,1405,762,1630],1084,143,152]], 825:[[946,[838,1050,818,1105,818,1305,798,1320,782,1500,748,1745],1064,146,146],[950,[830,1200,830,1210,830,1215,814,1350,782,1590,750,1825],1098,196,128],[978,[838,1410,838,1420,838,1425,838,1445,814,1635,785,1875],1149,171,149]], 900:[[1042,[910,1415,910,1425,910,1535,878,1555,862,1850,800,2335],1197,152,152],[1040,[900,1425,900,1435,900,1445,884,1595,852,1855,790,2335],1190,215,138],[1093,[915,2030,915,2035,915,2040,915,2055,915,2075,851,2600],1302,178,259]], 1050:[[1220,[1070,1895,1070,1910,1058,2115,1022,2250,990,2725,950,3075],1391,171,149],[1190,[1050,1790,1050,1800,1050,1820,1018,2140,960,2695,920,3035],1364,215,151],[1244,[1066,2335,1066,2345,1066,2355,1066,2380,1010,2930,966,3340],1454,178,259]], 1200:[[1372,[1220,2175,1220,2195,1200,2555,1156,2695,1120,3360,1070,3905],1543,171,149],[1350,[1200,2190,1200,2210,1194,2300,1160,2685,1090,3435,1040,3970],1540,215,165],[1420,[1200,3275,1200,3290,1200,3300,1200,3325,1160,3775,1110,4345],1670,210,215]], 1350:[[1524,[1370,2460,1370,2610,1330,2995,1294,3400,1240,4115,1200,4630],1695,171,149],[1514,[1350,2690,1350,2715,1344,2810,1268,3555,1230,4210,1190,4720],1710,230,170]], 1500:[[1714,[1524,3550,1524,3575,1504,3905,1460,4515,1404,5335,1354,5990],1937,194,292]], 1650:[[1866,[1676,3890,1676,3925,1636,4470,1596,5065,1546,6045,1486,6915],2089,194,292]], 1800:[[2032,[1828,4450,1828,4495,1788,5085,1744,5900,1668,7285,1608,8220],2267,194,203]] },
+    iw: { 1200:[[1500,[1280,2985,1280,3005,1280,3025,1260,3285,1240,3545,1200,4015]]], 1950:[[2220,[1950,5515,1950,5540,1950,5580,1894,6715,1830,7850,1780,8760]]], 2100:[[2388,[2100,6340,2100,6370,2100,6415,2068,7265,2000,8585,1920,10055]]], 2250:[[2550,[2250,8795,2250,8880,0,0,2250,12120,0,0,0,0]],[2650,[0,0,0,0,2250,11925,0,0,0,0,0,0]],[2742,[0,0,0,0,0,0,0,0,2250,15050,0,0]],[2850,[0,0,0,0,0,0,0,0,0,0,2250,18640]]], 2400:[[2742,[2438,9575,2438,9660,0,0,0,0,0,0,0,0]],[2768,[0,0,0,0,2438,10895,0,0,0,0,0,0]],[3060,[0,0,0,0,0,0,2438,20620,2438,20715,2438,20855]]], 2700:[[3030,[2700,11505,2700,11590,0,0,0,0,0,0,0,0]],[3060,[0,0,0,0,2700,13175,0,0,0,0,0,0]],[3410,[0,0,0,0,0,0,2700,21250,2700,21340,2700,21490]]], 3000:[[3410,[3060,13795,3060,15875,0,0,0,0,0,0,0,0]],[3460,[0,0,0,0,3060,16585,0,0,0,0,0,0]],[4010,[0,0,0,0,0,0,3060,32700,3060,32800,3060,32950]]], 3300:[[3900,[3300,21110,3300,21240,3300,21350,0,0,0,0,0,0]]], 3600:[[4130,[3600,20165,3600,20220,3600,20320,0,0,0,0,0,0]]] },
+  };
+  const RCP_CLASSES = [2, 3, 4, 6, 8, 10];
+  const RCP_RESTRICTED = { fj: [2250, 2400, 2700, 3000], bs: [], iw: [] };
+  const RCP_IW_244 = [1200, 1950, 2100, 3300, 3600];
+  // Table 2.1 test loads kN/m: crack, ultimate for classes 2,3,4,6,8,10 (0 = n/a)
+  const RCP_TEST = { 300:[15,23,23,34,30,45,45,56,60,75,75,94], 375:[17,26,26,39,34,51,51,64,68,85,85,106], 450:[20,30,30,45,40,60,60,75,80,100,100,125], 525:[23,35,35,52,46,69,69,86,92,115,115,144], 600:[26,39,39,59,52,78,78,98,104,130,130,163], 675:[29,44,44,66,58,87,87,109,116,145,145,182], 750:[32,48,48,72,64,96,96,120,128,160,160,200], 825:[35,52,52,78,69,104,104,130,138,173,173,217], 900:[37,56,56,84,74,111,111,139,148,185,185,231], 1050:[42,63,63,95,84,126,126,158,168,210,210,263], 1200:[46,69,69,104,92,138,138,173,184,230,230,288], 1350:[50,75,75,113,100,150,150,188,200,250,250,313], 1500:[54,81,81,122,108,162,162,203,216,270,270,338], 1650:[58,87,87,131,116,174,174,218,232,290,290,363], 1800:[62,93,93,139,124,186,186,233,248,310,310,388], 1950:[66,99,99,149,132,198,198,248,264,330,330,413], 2100:[70,105,105,158,140,210,210,263,280,350,350,438], 2250:[74,111,111,167,148,222,222,278,296,370,370,463], 2400:[78,117,117,176,156,234,234,293,312,390,390,488], 2700:[86,129,129,194,172,258,258,323,344,430,430,538], 3000:[94,141,141,212,188,282,282,353,376,470,470,588], 3300:[102,153,153,230,204,306,0,0,0,0,0,0], 3600:[110,165,165,248,220,330,0,0,0,0,0,0] };
+  // Table 4.1 RRJ drainage max joint deflection: [CL deviation per pipe mm, angle deg, min CL radius m]
+  const RCP_DEFL = { 300:[81,1.9,70], 375:[81,1.9,70], 450:[55,1.3,105], 525:[43,1.0,135], 600:[38,0.9,155], 675:[34,0.8,170], 750:[26,0.6,230], 825:[21,0.5,275], 900:[34,0.8,170], 1050:[26,0.6,230], 1200:[21,0.5,275], 1350:[21,0.5,275], 1500:[26,0.6,230], 1650:[21,0.5,275], 1800:[68,1.6,85], 1950:[26,0.6,230], 2100:[34,0.8,170] };
+  // Table 9.2a laying gaps [nominal, max] mm; Table 9.3 indicative jointing load kg
+  const RCP_GAP = { 300:[3,10], 375:[5,12], 450:[5,12], 525:[5,12], 600:[5,12], 675:[5,12], 750:[8,12], 825:[8,10], 900:[8,15], 1050:[10,15], 1200:[10,20], 1350:[10,15], 1500:[10,18], 1650:[10,18], 1800:[10,55], 1950:[10,25], 2100:[10,33], 2250:[10,36], 2400:[10,37], 2700:[15,44], 3000:[15,48] };
+  const RCP_JLOAD = { 300: '110-140', 375: '150-170', 450: '180-250', 525: '250-290', 600: '300-380', 675: '320-400', 750: '420-470', 825: '500-590', 900: '570-660', 1050: '700-770', 1200: '810-850', 1350: '900-980', 1500: '1000-1200', 1650: '1200-1350', 1800: '1600-1700', 1950: '1600-1800', 2100: '1700-1850' };
+  const PIPE_TYPES = {
+    fj: { label: 'Flush joint (FJ)', short: 'FJ', table: '3.1', len: 2440 },
+    bs: { label: 'RRJ belled socket', short: 'RRJ', table: '4.2', len: 2440 },
+    iw: { label: 'RRJ in-wall (skid)', short: 'RRJ-IW', table: '4.3', len: 3000 },
+  };
+  const ci = (cls) => RCP_CLASSES.indexOf(+cls);
+  const hasCls = (p, cls) => ci(cls) >= 0 && p[1][2 * ci(cls)] > 0;
+  function pipeClasses(type) {
+    const T = RCP[type] || {};
+    return RCP_CLASSES.filter((c) => Object.values(T).some((ps) => ps.some((p) => hasCls(p, c))));
+  }
+  function pipeSizes(type, cls) {
+    const T = RCP[type] || {};
+    return Object.keys(T).map(Number).filter((dn) => T[dn].some((p) => hasCls(p, cls))).sort((a, b) => a - b);
+  }
+  // profiles of one DN that are made in this class: [{i (index in the table row), od, A, G, H}]
+  function pipeProfiles(type, cls, dn) {
+    const ps = (RCP[type] || {})[dn] || [];
+    return ps.map((p, i) => ({ i, od: p[0], A: p[2], G: p[3], H: p[4] })).filter((q) => hasCls(ps[q.i], cls));
+  }
+  // Q: {type, cls, dn, prof}. Falls back to the first profile made in that class.
+  function pipeSpec(Q) {
+    const type = PIPE_TYPES[Q.type] ? Q.type : 'bs';
+    const cls = +Q.cls, dn = +Q.dn;
+    const profs = pipeProfiles(type, cls, dn);
+    if (!profs.length) throw new Error(`DN${dn} class ${cls} is not in Humes Table ${PIPE_TYPES[type].table}.`);
+    const pr = profs.find((q) => q.i === +Q.prof) || profs[0];
+    const row = RCP[type][dn][pr.i], k = ci(cls);
+    const id = row[1][2 * k], kg = row[1][2 * k + 1], od = row[0];
+    const tl = RCP_TEST[dn] || null;
+    const len = type === 'iw' && !RCP_IW_244.includes(dn) ? 3000 : 2440;
+    const notes = [];
+    if (RCP_RESTRICTED[type].includes(dn)) notes.push(`DN${dn}: restricted availability – check with Humes (Table ${PIPE_TYPES[type].table}).`);
+    if (type === 'bs' && dn === 375 && pr.i === 2 && cls === 6) notes.push('Table 4.2 prints ID 308 for this pipe – read as 380 (same mass as the other classes).');
+    if (type === 'bs' && dn === 675 && pr.i === 2 && cls === 4) notes.push('Table 4.2 prints ID 6,800 for this pipe – read as 680.');
+    if (type === 'iw' && dn >= 2400 && dn <= 3000 && cls >= 6) notes.push('These class 6–10 masses equal the 2.44 m flush joint pipes – confirm the length with Humes.');
+    if (type === 'iw' && dn >= 2250 && dn <= 3000) notes.push('DN2250 and over: OD varies with class (one table row per OD).');
+    return {
+      type, cls, dn, prof: pr.i, nprof: profs.length, profIndex: profs.indexOf(pr), id, od, kg, t: (od - id) / 2,
+      A: pr.A || null, G: pr.G || null, H: pr.H || null, len, table: PIPE_TYPES[type].table, label: PIPE_TYPES[type].label, short: PIPE_TYPES[type].short,
+      test: tl ? [tl[2 * k], tl[2 * k + 1]] : null, defl: type !== 'fj' ? RCP_DEFL[dn] || null : null,
+      gap: type !== 'fj' ? RCP_GAP[dn] || null : null, jload: type !== 'fj' ? RCP_JLOAD[dn] || null : null,
+      restricted: RCP_RESTRICTED[type].includes(dn), notes,
+    };
+  }
+
+  // Half-section profiles [x, r] (closed, r > 0) in pipe coordinates: x along the axis (downstream),
+  // x = 0 at the socket shoulder (RRJ) or the upstream joint line (FJ), r from the axis.
+  // Socket upstream, spigot downstream. Barrel ID / OD and A, G, H are table values; the joint details
+  // are proportioned on the wall thickness t from the manual's profile figures (indicative).
+  function pipeSections(sp, Le) {
+    const ri = sp.id / 2, ro = sp.od / 2, t = sp.t;
+    const out = { body: null, ring: null, band: null, x0: 0, x1: 0, joint: 0 };
+    const ringSec = (xa, xb, rb, rt) => ({ x: (xa + xb) / 2, r: (rb + rt) / 2, w: xb - xa, d: rt - rb });
+    if (sp.type === 'fj') {
+      // Fig 3.0: upstream end – outer lip with a sloped underside; downstream end – inner nose
+      const nose = 0.47 * t;
+      out.body = [[0, ro], [0, ri + 0.60 * t], [0.69 * t, ri + 0.26 * t], [0.58 * t, ri], [Le + nose, ri], [Le + nose, ri + 0.32 * t],
+        [Le, ri + 0.56 * t], [Le, ro]];
+      out.x0 = 0; out.x1 = Le + nose; out.joint = Le;
+      // external band, shown in its installed position centred over the downstream joint
+      const w = Math.max(150, Math.round((1.9 * t) / 10) * 10), bt = Math.max(5, Math.round(0.03 * t));
+      out.bandSec = { x0: Le - w / 2, x1: Le + w / 2, r0: ro, r1: ro + bt, w, bt };
+    } else if (sp.type === 'bs') {
+      // Fig 4.1 / 4.4: bell OD A over the straight length G (= socket depth to the shoulder), taper H to the barrel
+      const G = sp.G, H = sp.H, A2 = sp.A / 2;
+      const c = 0.04 * t + 1, Rb = ro + c, Rs2 = ro - 0.15 * t, Rr = ro - 0.18 * t, Rn = ro - 0.25 * t, ch = 0.12 * t;
+      if (!(A2 - Rb > 5)) throw new Error('Socket OD A is too small for this pipe OD.');
+      out.body = [[-G, A2], [0, A2], [H, ro], [Le - 0.62 * G, ro], [Le - 0.62 * G, Rr], [Le - 0.35 * G, Rr], [Le - 0.30 * G, Rn], [Le, Rn], [Le, ri],
+        [0, ri], [0, Rs2], [-0.25 * G, Rs2], [-0.45 * G, Rb], [-G + ch, Rb], [-G, Rb + ch]];
+      out.x0 = -G; out.x1 = Le; out.joint = Le;
+      const d = Rb - Rr;     // ring fills the gap between the spigot seat and the socket bore, against the spigot step
+      out.ringSec = ringSec(Le - 0.62 * G, Le - 0.62 * G + Math.min(d, 0.15 * G), Rr, Rr + d);
+      out.socket = { depth: G, bore: 2 * Rb };
+    } else {
+      // Fig 4.2 / 4.5: constant OD; socket recessed into the inside of the wall, spigot stepped down on the outside
+      const Ds = Math.max(100, Math.round(t)), h = (f) => ri + f * t;
+      out.body = [[-Ds, ro], [Le - Ds, ro], [Le - Ds, h(0.52)], [Le - 0.88 * Ds, h(0.46)], [Le - 0.55 * Ds, h(0.46)], [Le - 0.55 * Ds, h(0.36)],
+        [Le - 0.04 * Ds, h(0.36)], [Le, h(0.32)], [Le, ri], [0, ri], [0, h(0.40)], [-0.08 * Ds, h(0.40)], [-0.15 * Ds, h(0.50)], [-0.85 * Ds, h(0.50)], [-Ds, h(0.56)]];
+      out.x0 = -Ds; out.x1 = Le; out.joint = Le;
+      const d = 0.14 * t;
+      out.ringSec = ringSec(Le - 0.55 * Ds, Le - 0.55 * Ds + d, h(0.36), h(0.50));
+      out.socket = { depth: Ds, bore: 2 * h(0.50) };
+    }
+    return out;
+  }
+
+  // Revolve a closed [x, r] polygon about the X axis (axis at height zAxis) into planar facets: N-gon
+  // sections circumscribing each radius with a flat at the bottom, so inverts and undersides are exact.
+  // Then tilt the whole thing about Y through the origin by the grade (falling towards +X).
+  function revolve(B, prof, N, zAxis, ca, sa) {
+    const kf = 1 / Math.cos(Math.PI / N), n = prof.length;
+    const verts = [];
+    for (const [x, r] of prof) for (let k = 0; k < N; k++) {
+      const a = -Math.PI / 2 + Math.PI / N + (2 * Math.PI * k) / N;
+      const y = kf * r * Math.cos(a), z = zAxis + kf * r * Math.sin(a);
+      verts.push([x * ca + z * sa, y, -x * sa + z * ca]);
+    }
+    const id = (i, k) => i * N + (k % N);
+    let faces = [];
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; for (let k = 0; k < N; k++) faces.push([id(i, k), id(j, k), id(j, k + 1), id(i, k + 1)]); }
+    // orient outward (signed volume)
+    let vol = 0;
+    for (const f of faces) for (let q = 1; q + 1 < f.length; q++) vol += dot(verts[f[0]], cross(verts[f[q]], verts[f[q + 1]]));
+    if (vol < 0) faces = faces.map((f) => f.slice().reverse());
+    return { prim: B.poly(verts, faces), verts };
+  }
+  // closed polygon for a ring of rectangular-ish section with rounded ends (12-gon, flats top and bottom)
+  function ringPoly(s) {
+    const M = 12, R = (s.d / 2) / Math.cos(Math.PI / M), out = [];
+    for (let k = 0; k < M; k++) { const a = -Math.PI / 2 + Math.PI / M + (2 * Math.PI * k) / M; out.push([s.x + (s.w / s.d) * R * Math.cos(a), s.r + R * Math.sin(a)]); }
+    return out;
+  }
+
+  // Q: {type, cls, dn, prof, len (effective length, null = table), ring, band, grade (%), seg}
+  // Origin: internal invert at the socket shoulder (RRJ) or the upstream joint line (FJ).
+  // +X downstream along the pipe, +Y left, +Z up.
+  function buildPipe(Q, wasm) {
+    const B = new Builder();
+    const live = [];
+    const T = (m) => { live.push(m); return m; };
+    try {
+      const sp = pipeSpec(Q);
+      const N = Math.max(16, (Q.seg | 0) || 64);
+      const Le = +Q.len > 0 ? +Q.len : sp.len;
+      if (Le < 4 * sp.t + 200) throw new Error('Pipe length is too short for the joint.');
+      const g = (+Q.grade || 0) / 100, al = Math.atan(g), ca = Math.cos(al), sa = Math.sin(al);
+      const S = pipeSections(sp, Le);
+      const zA = sp.id / 2;
+      const solid = (prof) => {
+        const { prim, verts } = revolve(B, prof, N, zA, ca, sa);
+        const m = T(toManifold(wasm, prim));
+        if (m.isEmpty() || (m.status && m.status() !== 'NoError' && m.status() !== 0)) throw new Error('The pipe solid could not be built – nudge a dimension.');
+        return processManifold(m, B.planes, verts);
+      };
+      const structure = solid(S.body);
+      structure.genus = 1;
+      const stubs = [];
+      const warnings = [...sp.notes];
+      if (Q.ring && S.ringSec) { const r = solid(ringPoly(S.ringSec)); r.name = 'Rubber ring'; stubs.push(r); }
+      if (Q.band && S.bandSec) {
+        const b = S.bandSec;
+        const e = solid([[b.x0, b.r0], [b.x1, b.r0], [b.x1, b.r1], [b.x0, b.r1]]); e.name = 'External band'; stubs.push(e);
+      }
+      // table mass is per nominal length: compare pro rata
+      const calc = (structure.volume / 1e9) * 2600, kgL = sp.kg * (Le / sp.len);
+      if (sp.kg && Math.abs(calc - kgL) / kgL > 0.2) warnings.push(`Table mass ${sp.kg} kg${Le !== sp.len ? ` (${Math.round(kgL)} kg pro rata)` : ''} differs from the modelled ${Math.round(calc)} kg at 2.6 t/m³ – the table length or ID may differ.`);
+      const P = (x, z) => [x * ca + z * sa, 0, -x * sa + z * ca];
+      const gap = sp.gap ? sp.gap[0] : 0;
+      const inverts = [
+        { name: sp.type === 'fj' ? 'Invert, upstream joint' : 'Invert at socket', label: 'INVERT US', pos: P(0, 0) },
+        { name: sp.type === 'fj' ? 'Invert, downstream joint' : 'Invert at spigot end', label: 'INVERT DS', pos: P(Le, 0) },
+        { name: 'Obvert at socket', label: 'OBVERT US', pos: P(0, sp.id) },
+        { name: 'Next pipe insertion', label: 'NEXT PIPE', pos: P(Le + gap, 0) },
+      ];
+      return { kind: 'pipe', structure, lintel: null, frame: null, grate: null, kerbs: [], stubs, inverts, warnings, originZ: 0,
+        spec: Object.assign({}, sp, { Le, overall: S.x1 - S.x0, x0: S.x0, x1: S.x1, grade: g, socket: S.socket || null, band: S.bandSec || null, ring: S.ringSec || null, gapNom: gap, N }) };
+    } finally {
+      for (const m of live) { try { m.delete(); } catch (e) { /* ignore */ } }
+    }
+  }
+
   // --------------------------------------- mesh -> exact planar polygons
   // exact: optional double-precision vertex list of a mesh that went into manifold
   // without booleans; float32 positions are mapped back onto it.
@@ -1488,7 +1669,7 @@ footer b{font-weight:600;color:#c9ccd1}
       rec[v.idx] = `vertex $-1 -1 $-1 $${v.edge} $${v.pt} #`;
       rec[v.pt] = `point $-1 -1 $-1 ${fmt(p[0])} ${fmt(p[1])} ${fmt(p[2])} #`;
     }
-    const prod = 'Mosh Pit v1.2 ACIS Builder';
+    const prod = 'Mosh Pit v1.3 ACIS Builder';
     const lines = ['700 0 1 0', `@${prod.length} ${prod} @12 ACIS 32.0 NT @24 ${satDate(new Date())}`, '1 9.9999999999999995e-007 1e-010'];
     for (const r of rec) lines.push(r);
     lines.push('End-of-ACIS-data');
@@ -1793,7 +1974,7 @@ footer b{font-weight:600;color:#c9ccd1}
     return t.replace(/\r?\n/g, '\r\n');
   }
 
-  return { defaults, buildModel, buildHeadwall, planLines, headwallSpec, HW_SERIES, buildDXF, toSAT, encodeSATLine, RCP_OD, KERBS, LINTEL, DS062, solidList, processManifold, Builder, toManifold, ngon };
+  return { defaults, buildModel, buildHeadwall, buildPipe, pipeSpec, pipeClasses, pipeSizes, pipeProfiles, pipeSections, PIPE_TYPES, RCP, planLines, headwallSpec, HW_SERIES, buildDXF, toSAT, encodeSATLine, RCP_OD, KERBS, LINTEL, DS062, solidList, processManifold, Builder, toManifold, ngon };
 });
 </script>
 <script>const DXF_TEMPLATE = "  0\nSECTION\n  2\nHEADER\n  9\n$ACADVER\n  1\nAC1024\n  9\n$ACADMAINTVER\n 70\n6\n  9\n$DWGCODEPAGE\n  3\nANSI_1252\n  9\n$LASTSAVEDBY\n  1\nezdxf\n  9\n$INSBASE\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$EXTMIN\n 10\n1e+20\n 20\n1e+20\n 30\n1e+20\n  9\n$EXTMAX\n 10\n-1e+20\n 20\n-1e+20\n 30\n-1e+20\n  9\n$LIMMIN\n 10\n0.0\n 20\n0.0\n  9\n$LIMMAX\n 10\n420.0\n 20\n297.0\n  9\n$ORTHOMODE\n 70\n0\n  9\n$REGENMODE\n 70\n1\n  9\n$FILLMODE\n 70\n1\n  9\n$QTEXTMODE\n 70\n0\n  9\n$MIRRTEXT\n 70\n1\n  9\n$LTSCALE\n 40\n1.0\n  9\n$ATTMODE\n 70\n1\n  9\n$TEXTSIZE\n 40\n2.5\n  9\n$TRACEWID\n 40\n1.0\n  9\n$TEXTSTYLE\n  7\nStandard\n  9\n$CLAYER\n  8\n0\n  9\n$CELTYPE\n  6\nByLayer\n  9\n$CECOLOR\n 62\n256\n  9\n$CELTSCALE\n 40\n1.0\n  9\n$DISPSILH\n 70\n0\n  9\n$DIMSCALE\n 40\n1.0\n  9\n$DIMASZ\n 40\n2.5\n  9\n$DIMEXO\n 40\n0.625\n  9\n$DIMDLI\n 40\n3.75\n  9\n$DIMRND\n 40\n0.0\n  9\n$DIMDLE\n 40\n0.0\n  9\n$DIMEXE\n 40\n1.25\n  9\n$DIMTP\n 40\n0.0\n  9\n$DIMTM\n 40\n0.0\n  9\n$DIMTXT\n 40\n2.5\n  9\n$DIMCEN\n 40\n2.5\n  9\n$DIMTSZ\n 40\n0.0\n  9\n$DIMTOL\n 70\n0\n  9\n$DIMLIM\n 70\n0\n  9\n$DIMTIH\n 70\n0\n  9\n$DIMTOH\n 70\n0\n  9\n$DIMSE1\n 70\n0\n  9\n$DIMSE2\n 70\n0\n  9\n$DIMTAD\n 70\n1\n  9\n$DIMZIN\n 70\n8\n  9\n$DIMBLK\n  1\n\n  9\n$DIMASO\n 70\n1\n  9\n$DIMSHO\n 70\n1\n  9\n$DIMPOST\n  1\n\n  9\n$DIMAPOST\n  1\n\n  9\n$DIMALT\n 70\n0\n  9\n$DIMALTD\n 70\n3\n  9\n$DIMALTF\n 40\n0.03937007874\n  9\n$DIMLFAC\n 40\n1.0\n  9\n$DIMTOFL\n 70\n1\n  9\n$DIMTVP\n 40\n0.0\n  9\n$DIMTIX\n 70\n0\n  9\n$DIMSOXD\n 70\n0\n  9\n$DIMSAH\n 70\n0\n  9\n$DIMBLK1\n  1\n\n  9\n$DIMBLK2\n  1\n\n  9\n$DIMSTYLE\n  2\nISO-25\n  9\n$DIMCLRD\n 70\n0\n  9\n$DIMCLRE\n 70\n0\n  9\n$DIMCLRT\n 70\n0\n  9\n$DIMTFAC\n 40\n1.0\n  9\n$DIMGAP\n 40\n0.625\n  9\n$DIMJUST\n 70\n0\n  9\n$DIMSD1\n 70\n0\n  9\n$DIMSD2\n 70\n0\n  9\n$DIMTOLJ\n 70\n0\n  9\n$DIMTZIN\n 70\n8\n  9\n$DIMALTZ\n 70\n0\n  9\n$DIMALTTZ\n 70\n0\n  9\n$DIMUPT\n 70\n0\n  9\n$DIMDEC\n 70\n2\n  9\n$DIMTDEC\n 70\n2\n  9\n$DIMALTU\n 70\n2\n  9\n$DIMALTTD\n 70\n3\n  9\n$DIMTXSTY\n  7\nStandard\n  9\n$DIMAUNIT\n 70\n0\n  9\n$DIMADEC\n 70\n0\n  9\n$DIMALTRND\n 40\n0.0\n  9\n$DIMAZIN\n 70\n0\n  9\n$DIMDSEP\n 70\n44\n  9\n$DIMATFIT\n 70\n3\n  9\n$DIMFRAC\n 70\n0\n  9\n$DIMLDRBLK\n  1\n\n  9\n$DIMLUNIT\n 70\n2\n  9\n$DIMLWD\n 70\n-2\n  9\n$DIMLWE\n 70\n-2\n  9\n$DIMTMOVE\n 70\n0\n  9\n$DIMFXL\n 40\n1.0\n  9\n$DIMFXLON\n 70\n0\n  9\n$DIMJOGANG\n 40\n0.785398163397\n  9\n$DIMTFILL\n 70\n0\n  9\n$DIMTFILLCLR\n 70\n0\n  9\n$DIMARCSYM\n 70\n0\n  9\n$DIMLTYPE\n  6\n\n  9\n$DIMLTEX1\n  6\n\n  9\n$DIMLTEX2\n  6\n\n  9\n$DIMTXTDIRECTION\n 70\n0\n  9\n$LUNITS\n 70\n2\n  9\n$LUPREC\n 70\n4\n  9\n$SKETCHINC\n 40\n1.0\n  9\n$FILLETRAD\n 40\n10.0\n  9\n$AUNITS\n 70\n0\n  9\n$AUPREC\n 70\n2\n  9\n$MENU\n  1\n.\n  9\n$ELEVATION\n 40\n0.0\n  9\n$PELEVATION\n 40\n0.0\n  9\n$THICKNESS\n 40\n0.0\n  9\n$LIMCHECK\n 70\n0\n  9\n$CHAMFERA\n 40\n0.0\n  9\n$CHAMFERB\n 40\n0.0\n  9\n$CHAMFERC\n 40\n0.0\n  9\n$CHAMFERD\n 40\n0.0\n  9\n$SKPOLY\n 70\n0\n  9\n$TDCREATE\n 40\n2461373.5746296295\n  9\n$TDUCREATE\n 40\n2458532.153996898\n  9\n$TDUPDATE\n 40\n2461373.5746296295\n  9\n$TDUUPDATE\n 40\n2458532.1544311\n  9\n$TDINDWG\n 40\n0.0\n  9\n$TDUSRTIMER\n 40\n0.0\n  9\n$USRTIMER\n 70\n1\n  9\n$ANGBASE\n 50\n0.0\n  9\n$ANGDIR\n 70\n0\n  9\n$PDMODE\n 70\n35\n  9\n$PDSIZE\n 40\n%%PDSIZE%%\n  9\n$PLINEWID\n 40\n0.0\n  9\n$SPLFRAME\n 70\n0\n  9\n$SPLINETYPE\n 70\n6\n  9\n$SPLINESEGS\n 70\n8\n  9\n$HANDSEED\n  5\n%%HANDSEED%%\n  9\n$SURFTAB1\n 70\n6\n  9\n$SURFTAB2\n 70\n6\n  9\n$SURFTYPE\n 70\n6\n  9\n$SURFU\n 70\n6\n  9\n$SURFV\n 70\n6\n  9\n$UCSBASE\n  2\n\n  9\n$UCSNAME\n  2\n\n  9\n$UCSORG\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSXDIR\n 10\n1.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSYDIR\n 10\n0.0\n 20\n1.0\n 30\n0.0\n  9\n$UCSORTHOREF\n  2\n\n  9\n$UCSORTHOVIEW\n 70\n0\n  9\n$UCSORGTOP\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGBOTTOM\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGLEFT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGRIGHT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGFRONT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGBACK\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSBASE\n  2\n\n  9\n$PUCSNAME\n  2\n\n  9\n$PUCSORG\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSXDIR\n 10\n1.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSYDIR\n 10\n0.0\n 20\n1.0\n 30\n0.0\n  9\n$PUCSORTHOREF\n  2\n\n  9\n$PUCSORTHOVIEW\n 70\n0\n  9\n$PUCSORGTOP\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGBOTTOM\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGLEFT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGRIGHT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGFRONT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGBACK\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$USERI1\n 70\n0\n  9\n$USERI2\n 70\n0\n  9\n$USERI3\n 70\n0\n  9\n$USERI4\n 70\n0\n  9\n$USERI5\n 70\n0\n  9\n$USERR1\n 40\n0.0\n  9\n$USERR2\n 40\n0.0\n  9\n$USERR3\n 40\n0.0\n  9\n$USERR4\n 40\n0.0\n  9\n$USERR5\n 40\n0.0\n  9\n$WORLDVIEW\n 70\n1\n  9\n$SHADEDGE\n 70\n3\n  9\n$SHADEDIF\n 70\n70\n  9\n$TILEMODE\n 70\n1\n  9\n$MAXACTVP\n 70\n64\n  9\n$PINSBASE\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PLIMCHECK\n 70\n0\n  9\n$PEXTMIN\n 10\n1e+20\n 20\n1e+20\n 30\n1e+20\n  9\n$PEXTMAX\n 10\n-1e+20\n 20\n-1e+20\n 30\n-1e+20\n  9\n$PLIMMIN\n 10\n0.0\n 20\n0.0\n  9\n$PLIMMAX\n 10\n420.0\n 20\n297.0\n  9\n$UNITMODE\n 70\n0\n  9\n$VISRETAIN\n 70\n1\n  9\n$PLINEGEN\n 70\n0\n  9\n$PSLTSCALE\n 70\n1\n  9\n$TREEDEPTH\n 70\n3020\n  9\n$CMLSTYLE\n  2\nStandard\n  9\n$CMLJUST\n 70\n0\n  9\n$CMLSCALE\n 40\n20.0\n  9\n$PROXYGRAPHICS\n 70\n1\n  9\n$MEASUREMENT\n 70\n1\n  9\n$CELWEIGHT\n370\n-1\n  9\n$ENDCAPS\n280\n0\n  9\n$JOINSTYLE\n280\n0\n  9\n$LWDISPLAY\n290\n0\n  9\n$INSUNITS\n 70\n%%INSUNITS%%\n  9\n$HYPERLINKBASE\n  1\n\n  9\n$STYLESHEET\n  1\n\n  9\n$XEDIT\n290\n1\n  9\n$CEPSNTYPE\n380\n0\n  9\n$PSTYLEMODE\n290\n1\n  9\n$FINGERPRINTGUID\n  2\n{A085E940-D539-400B-9D26-FD25359139FC}\n  9\n$VERSIONGUID\n  2\n{FDB2A1FC-B551-4F01-A0D9-88A33643E2E8}\n  9\n$EXTNAMES\n290\n1\n  9\n$PSVPSCALE\n 40\n0.0\n  9\n$OLESTARTUP\n290\n0\n  9\n$SORTENTS\n280\n127\n  9\n$INDEXCTL\n280\n0\n  9\n$HIDETEXT\n280\n1\n  9\n$XCLIPFRAME\n280\n1\n  9\n$HALOGAP\n280\n0\n  9\n$OBSCOLOR\n 70\n257\n  9\n$OBSLTYPE\n280\n0\n  9\n$INTERSECTIONDISPLAY\n280\n0\n  9\n$INTERSECTIONCOLOR\n 70\n257\n  9\n$DIMASSOC\n280\n2\n  9\n$PROJECTNAME\n  1\n\n  9\n$CAMERADISPLAY\n290\n0\n  9\n$LENSLENGTH\n 40\n50.0\n  9\n$CAMERAHEIGHT\n 40\n0.0\n  9\n$STEPSPERSEC\n 40\n24.0\n  9\n$STEPSIZE\n 40\n100.0\n  9\n$3DDWFPREC\n 40\n2.0\n  9\n$PSOLWIDTH\n 40\n0.005\n  9\n$PSOLHEIGHT\n 40\n0.08\n  9\n$LOFTANG1\n 40\n1.570796326795\n  9\n$LOFTANG2\n 40\n1.570796326795\n  9\n$LOFTMAG1\n 40\n0.0\n  9\n$LOFTMAG2\n 40\n0.0\n  9\n$LOFTPARAM\n 70\n7\n  9\n$LOFTNORMALS\n280\n1\n  9\n$LATITUDE\n 40\n37.795\n  9\n$LONGITUDE\n 40\n-122.394\n  9\n$NORTHDIRECTION\n 40\n0.0\n  9\n$TIMEZONE\n 70\n-8000\n  9\n$LIGHTGLYPHDISPLAY\n280\n1\n  9\n$TILEMODELIGHTSYNCH\n280\n1\n  9\n$CMATERIAL\n347\n20\n  9\n$SOLIDHIST\n280\n0\n  9\n$SHOWHIST\n280\n1\n  9\n$DWFFRAME\n280\n2\n  9\n$DGNFRAME\n280\n2\n  9\n$REALWORLDSCALE\n290\n1\n  9\n$INTERFERECOLOR\n 62\n256\n  9\n$CSHADOW\n280\n0\n  9\n$SHADOWPLANELOCATION\n 40\n0.0\n  0\nENDSEC\n  0\nSECTION\n  2\nCLASSES\n  0\nCLASS\n  1\nACDBDICTIONARYWDFLT\n  2\nAcDbDictionaryWithDefault\n  3\nObjectDBX Classes\n 90\n0\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nSUN\n  2\nAcDbSun\n  3\nSCENEOE\n 90\n1153\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nVISUALSTYLE\n  2\nAcDbVisualStyle\n  3\nObjectDBX Classes\n 90\n4095\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nMATERIAL\n  2\nAcDbMaterial\n  3\nObjectDBX Classes\n 90\n1153\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nSCALE\n  2\nAcDbScale\n  3\nObjectDBX Classes\n 90\n1153\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nTABLESTYLE\n  2\nAcDbTableStyle\n  3\nObjectDBX Classes\n 90\n4095\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nMLEADERSTYLE\n  2\nAcDbMLeaderStyle\n  3\nACDB_MLEADERSTYLE_CLASS\n 90\n4095\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nDICTIONARYVAR\n  2\nAcDbDictionaryVar\n  3\nObjectDBX Classes\n 90\n0\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nCELLSTYLEMAP\n  2\nAcDbCellStyleMap\n  3\nObjectDBX Classes\n 90\n1152\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nMENTALRAYRENDERSETTINGS\n  2\nAcDbMentalRayRenderSettings\n  3\nSCENEOE\n 90\n1024\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nACDBDETAILVIEWSTYLE\n  2\nAcDbDetailViewStyle\n  3\nObjectDBX Classes\n 90\n1025\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nACDBSECTIONVIEWSTYLE\n  2\nAcDbSectionViewStyle\n  3\nObjectDBX Classes\n 90\n1025\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nRASTERVARIABLES\n  2\nAcDbRasterVariables\n  3\nISM\n 90\n0\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nACDBPLACEHOLDER\n  2\nAcDbPlaceHolder\n  3\nObjectDBX Classes\n 90\n0\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nLAYOUT\n  2\nAcDbLayout\n  3\nObjectDBX Classes\n 90\n0\n 91\n0\n280\n0\n281\n0\n  0\nENDSEC\n  0\nSECTION\n  2\nTABLES\n  0\nTABLE\n  2\nVPORT\n  5\n8\n330\n0\n100\nAcDbSymbolTable\n 70\n1\n  0\nVPORT\n  5\n23\n330\n8\n100\nAcDbSymbolTableRecord\n100\nAcDbViewportTableRecord\n  2\n*Active\n 70\n0\n 10\n0.0\n 20\n0.0\n 11\n1.0\n 21\n1.0\n 12\n0.0\n 22\n0.0\n 13\n0.0\n 23\n0.0\n 14\n0.5\n 24\n0.5\n 15\n0.5\n 25\n0.5\n 16\n0.0\n 26\n0.0\n 36\n1.0\n 17\n0.0\n 27\n0.0\n 37\n0.0\n 40\n1000.0\n 41\n1.34\n 42\n50.0\n 43\n0.0\n 44\n0.0\n 50\n0.0\n 51\n0.0\n 71\n0\n 72\n1000\n 73\n1\n 74\n3\n 75\n0\n 76\n0\n 77\n0\n 78\n0\n281\n0\n 65\n0\n146\n0.0\n  0\nENDTAB\n  0\nTABLE\n  2\nLTYPE\n  5\n2\n330\n0\n100\nAcDbSymbolTable\n 70\n3\n  0\nLTYPE\n  5\n24\n330\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n  2\nByBlock\n 70\n0\n  3\n\n 72\n65\n 73\n0\n 40\n0.0\n  0\nLTYPE\n  5\n25\n330\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n  2\nByLayer\n 70\n0\n  3\n\n 72\n65\n 73\n0\n 40\n0.0\n  0\nLTYPE\n  5\n26\n330\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n  2\nContinuous\n 70\n0\n  3\n\n 72\n65\n 73\n0\n 40\n0.0\n  0\nENDTAB\n  0\nTABLE\n  2\nLAYER\n  5\n1\n330\n0\n100\nAcDbSymbolTable\n 70\n%%NLAYERS%%\n  0\nLAYER\n  5\n27\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\n0\n 70\n0\n 62\n7\n  6\nContinuous\n370\n-3\n390\n13\n347\n21\n  0\nLAYER\n  5\n28\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\nDefpoints\n 70\n0\n 62\n7\n  6\nContinuous\n290\n0\n370\n-3\n390\n13\n347\n21\n%%LAYERS%%\n  0\nENDTAB\n  0\nTABLE\n  2\nSTYLE\n  5\n5\n330\n0\n100\nAcDbSymbolTable\n 70\n1\n  0\nSTYLE\n  5\n29\n330\n5\n100\nAcDbSymbolTableRecord\n100\nAcDbTextStyleTableRecord\n  2\nStandard\n 70\n0\n 40\n0.0\n 41\n1.0\n 50\n0.0\n 71\n0\n 42\n2.5\n  3\ntxt\n  4\n\n  0\nENDTAB\n  0\nTABLE\n  2\nVIEW\n  5\n7\n330\n0\n100\nAcDbSymbolTable\n 70\n0\n  0\nENDTAB\n  0\nTABLE\n  2\nUCS\n  5\n6\n330\n0\n100\nAcDbSymbolTable\n 70\n0\n  0\nENDTAB\n  0\nTABLE\n  2\nAPPID\n  5\n3\n330\n0\n100\nAcDbSymbolTable\n 70\n3\n  0\nAPPID\n  5\n2A\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nACAD\n 70\n0\n  0\nAPPID\n  5\n38\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nHATCHBACKGROUNDCOLOR\n 70\n0\n  0\nAPPID\n  5\n39\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nEZDXF\n 70\n0\n  0\nENDTAB\n  0\nTABLE\n  2\nDIMSTYLE\n  5\n4\n330\n0\n100\nAcDbSymbolTable\n 70\n1\n100\nAcDbDimStyleTable\n  0\nDIMSTYLE\n105\n2B\n330\n4\n100\nAcDbSymbolTableRecord\n100\nAcDbDimStyleTableRecord\n  2\nStandard\n 70\n0\n 40\n1.0\n 41\n2.5\n 42\n0.625\n 43\n3.75\n 44\n1.25\n 45\n0.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n 49\n2.5\n140\n2.5\n141\n2.5\n142\n0.0\n143\n0.03937007874\n144\n1.0\n145\n0.0\n146\n1.0\n147\n0.625\n148\n0.0\n 69\n0\n 70\n0\n 71\n0\n 72\n0\n 73\n0\n 74\n0\n 75\n0\n 76\n0\n 77\n1\n 78\n8\n 79\n3\n170\n0\n171\n3\n172\n1\n173\n0\n174\n0\n175\n0\n176\n0\n177\n0\n178\n0\n179\n2\n271\n2\n272\n2\n273\n2\n274\n3\n275\n0\n276\n0\n277\n2\n278\n44\n279\n0\n280\n0\n281\n0\n282\n0\n283\n0\n284\n8\n285\n0\n286\n0\n288\n0\n289\n3\n290\n0\n371\n-2\n372\n-2\n  0\nENDTAB\n  0\nTABLE\n  2\nBLOCK_RECORD\n  5\n9\n330\n0\n100\nAcDbSymbolTable\n 70\n%%NBLOCKREC%%\n  0\nBLOCK_RECORD\n  5\n17\n330\n9\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n  2\n*Model_Space\n340\n1A\n 70\n0\n280\n1\n281\n0\n  0\nBLOCK_RECORD\n  5\n1B\n330\n9\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n  2\n*Paper_Space\n340\n1E\n 70\n0\n280\n1\n281\n0\n  0\nBLOCK_RECORD\n  5\n32\n330\n9\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n  2\n%%BLOCK%%\n340\n0\n 70\n0\n280\n1\n281\n0\n%%EXTRA_BLOCK_RECORDS%%\n  0\nENDTAB\n  0\nENDSEC\n  0\nSECTION\n  2\nBLOCKS\n  0\nBLOCK\n  5\n18\n330\n17\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockBegin\n  2\n*Model_Space\n 70\n0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\n*Model_Space\n  1\n\n  0\nENDBLK\n  5\n19\n330\n17\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockEnd\n  0\nBLOCK\n  5\n1C\n330\n1B\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockBegin\n  2\n*Paper_Space\n 70\n0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\n*Paper_Space\n  1\n\n  0\nENDBLK\n  5\n1D\n330\n1B\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockEnd\n  0\nBLOCK\n  5\n33\n330\n32\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockBegin\n  2\n%%BLOCK%%\n 70\n0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\n%%BLOCK%%\n  1\n\n%%BLOCK_ENTS%%\n  0\nENDBLK\n  5\n34\n330\n32\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockEnd\n%%EXTRA_BLOCKS%%\n  0\nENDSEC\n  0\nSECTION\n  2\nENTITIES\n%%MS_ENTS%%\n  0\nENDSEC\n  0\nSECTION\n  2\nOBJECTS\n  0\nDICTIONARY\n  5\nA\n330\n0\n100\nAcDbDictionary\n281\n1\n  3\nACAD_COLOR\n350\nB\n  3\nACAD_GROUP\n350\nC\n  3\nACAD_LAYOUT\n350\nD\n  3\nACAD_MATERIAL\n350\nE\n  3\nACAD_MLEADERSTYLE\n350\nF\n  3\nACAD_MLINESTYLE\n350\n10\n  3\nACAD_PLOTSETTINGS\n350\n11\n  3\nACAD_PLOTSTYLENAME\n350\n12\n  3\nACAD_SCALELIST\n350\n14\n  3\nACAD_TABLESTYLE\n350\n15\n  3\nACAD_VISUALSTYLE\n350\n16\n  3\nEZDXF_META\n350\n2D\n  0\nDICTIONARY\n  5\nB\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\nC\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\nD\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nModel\n350\n1A\n  3\nLayout1\n350\n1E\n  0\nDICTIONARY\n  5\nE\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nByBlock\n350\n1F\n  3\nByLayer\n350\n20\n  3\nGlobal\n350\n21\n  0\nDICTIONARY\n  5\nF\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nStandard\n350\n2C\n  0\nDICTIONARY\n  5\n10\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nStandard\n350\n22\n  0\nDICTIONARY\n  5\n11\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nACDBDICTIONARYWDFLT\n  5\n12\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nNormal\n350\n13\n100\nAcDbDictionaryWithDefault\n340\n13\n  0\nACDBPLACEHOLDER\n  5\n13\n330\n12\n  0\nDICTIONARY\n  5\n14\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\n15\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\n16\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nLAYOUT\n  5\n1A\n330\nD\n100\nAcDbPlotSettings\n  1\n\n  4\nA3\n  6\n\n 40\n7.5\n 41\n20.0\n 42\n7.5\n 43\n20.0\n 44\n420.0\n 45\n297.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n 49\n0.0\n140\n0.0\n141\n0.0\n142\n1.0\n143\n1.0\n 70\n1024\n 72\n1\n 73\n0\n 74\n5\n  7\n\n 75\n16\n 76\n0\n 77\n2\n 78\n300\n147\n1.0\n148\n0.0\n149\n0.0\n100\nAcDbLayout\n  1\nModel\n 70\n1\n 71\n0\n 10\n0.0\n 20\n0.0\n 11\n420.0\n 21\n297.0\n 12\n0.0\n 22\n0.0\n 32\n0.0\n 14\n1e+20\n 24\n1e+20\n 34\n1e+20\n 15\n-1e+20\n 25\n-1e+20\n 35\n-1e+20\n146\n0.0\n 13\n0.0\n 23\n0.0\n 33\n0.0\n 16\n1.0\n 26\n0.0\n 36\n0.0\n 17\n0.0\n 27\n1.0\n 37\n0.0\n 76\n1\n330\n17\n  0\nLAYOUT\n  5\n1E\n330\nD\n100\nAcDbPlotSettings\n  1\n\n  4\nA3\n  6\n\n 40\n7.5\n 41\n20.0\n 42\n7.5\n 43\n20.0\n 44\n420.0\n 45\n297.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n 49\n0.0\n140\n0.0\n141\n0.0\n142\n1.0\n143\n1.0\n 70\n0\n 72\n1\n 73\n0\n 74\n5\n  7\n\n 75\n16\n 76\n0\n 77\n2\n 78\n300\n147\n1.0\n148\n0.0\n149\n0.0\n100\nAcDbLayout\n  1\nLayout1\n 70\n1\n 71\n1\n 10\n0.0\n 20\n0.0\n 11\n420.0\n 21\n297.0\n 12\n0.0\n 22\n0.0\n 32\n0.0\n 14\n1e+20\n 24\n1e+20\n 34\n1e+20\n 15\n-1e+20\n 25\n-1e+20\n 35\n-1e+20\n146\n0.0\n 13\n0.0\n 23\n0.0\n 33\n0.0\n 16\n1.0\n 26\n0.0\n 36\n0.0\n 17\n0.0\n 27\n1.0\n 37\n0.0\n 76\n1\n330\n1B\n  0\nMATERIAL\n  5\n1F\n102\n{ACAD_REACTORS\n330\nE\n102\n}\n330\nE\n100\nAcDbMaterial\n  1\nByBlock\n  2\n\n 70\n0\n 40\n1.0\n 71\n1\n 41\n1.0\n 91\n-1023410177\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 44\n0.5\n 73\n0\n 45\n1.0\n 46\n1.0\n 77\n1\n  4\n\n 78\n1\n 79\n1\n170\n1\n 48\n1.0\n171\n1\n  6\n\n172\n1\n173\n1\n174\n1\n140\n1.0\n141\n1.0\n175\n1\n  7\n\n176\n1\n177\n1\n178\n1\n143\n1.0\n179\n1\n  8\n\n270\n1\n271\n1\n272\n1\n145\n1.0\n146\n1.0\n273\n1\n  9\n\n274\n1\n275\n1\n276\n1\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 94\n63\n  0\nMATERIAL\n  5\n20\n102\n{ACAD_REACTORS\n330\nE\n102\n}\n330\nE\n100\nAcDbMaterial\n  1\nByLayer\n  2\n\n 70\n0\n 40\n1.0\n 71\n1\n 41\n1.0\n 91\n-1023410177\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 44\n0.5\n 73\n0\n 45\n1.0\n 46\n1.0\n 77\n1\n  4\n\n 78\n1\n 79\n1\n170\n1\n 48\n1.0\n171\n1\n  6\n\n172\n1\n173\n1\n174\n1\n140\n1.0\n141\n1.0\n175\n1\n  7\n\n176\n1\n177\n1\n178\n1\n143\n1.0\n179\n1\n  8\n\n270\n1\n271\n1\n272\n1\n145\n1.0\n146\n1.0\n273\n1\n  9\n\n274\n1\n275\n1\n276\n1\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 94\n63\n  0\nMATERIAL\n  5\n21\n102\n{ACAD_REACTORS\n330\nE\n102\n}\n330\nE\n100\nAcDbMaterial\n  1\nGlobal\n  2\n\n 70\n0\n 40\n1.0\n 71\n1\n 41\n1.0\n 91\n-1023410177\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 44\n0.5\n 73\n0\n 45\n1.0\n 46\n1.0\n 77\n1\n  4\n\n 78\n1\n 79\n1\n170\n1\n 48\n1.0\n171\n1\n  6\n\n172\n1\n173\n1\n174\n1\n140\n1.0\n141\n1.0\n175\n1\n  7\n\n176\n1\n177\n1\n178\n1\n143\n1.0\n179\n1\n  8\n\n270\n1\n271\n1\n272\n1\n145\n1.0\n146\n1.0\n273\n1\n  9\n\n274\n1\n275\n1\n276\n1\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 94\n63\n  0\nMLINESTYLE\n  5\n22\n102\n{ACAD_REACTORS\n330\n10\n102\n}\n330\n10\n100\nAcDbMlineStyle\n  2\nStandard\n 70\n0\n  3\n\n 62\n256\n 51\n90.0\n 52\n90.0\n 71\n2\n 49\n0.5\n 62\n256\n  6\nBYLAYER\n 49\n-0.5\n 62\n256\n  6\nBYLAYER\n  0\nMLEADERSTYLE\n  5\n2C\n102\n{ACAD_REACTORS\n330\nF\n102\n}\n330\nF\n100\nAcDbMLeaderStyle\n179\n2\n170\n2\n171\n1\n172\n0\n 90\n2\n 40\n0.0\n 41\n0.0\n173\n1\n 91\n-1056964608\n 92\n-2\n290\n1\n 42\n2.0\n291\n1\n 43\n8.0\n  3\nStandard\n 44\n4.0\n300\n\n342\n29\n174\n1\n175\n1\n176\n0\n178\n1\n 93\n-1056964608\n 45\n4.0\n292\n0\n297\n0\n 46\n4.0\n 94\n-1056964608\n 47\n1.0\n 49\n1.0\n140\n1.0\n294\n1\n141\n0.0\n177\n0\n142\n1.0\n295\n0\n296\n0\n143\n3.75\n271\n0\n272\n9\n273\n9\n  0\nDICTIONARY\n  5\n2D\n330\nA\n100\nAcDbDictionary\n280\n1\n281\n1\n  3\nCREATED_BY_EZDXF\n350\n2E\n  3\nWRITTEN_BY_EZDXF\n350\n3A\n  0\nDICTIONARYVAR\n  5\n2E\n330\n2D\n100\nDictionaryVariables\n280\n0\n  1\n1.4.5 @ 2026-11-28T03:47:28.935698+00:00\n  0\nDICTIONARYVAR\n  5\n3A\n330\n2D\n100\nDictionaryVariables\n280\n0\n  1\n1.4.5 @ 2026-11-28T03:47:28.936400+00:00\n  0\nENDSEC\n  0\nEOF\n";
@@ -1886,13 +2067,16 @@ function preset(type) {
 const defaultExport = () => ({
   units: 'm', x: 0, y: 0, z: 0, rot: 0, placement: 'block', block: '', blockAuto: true,
   layers: { struct: 'SW-PIT', pipes: 'SW-PIPE-STUB', inv: 'SW-PIT-INVERT', lintel: 'SW-PIT-LINTEL', grate: 'SW-PIT-GRATE', kerb: 'SW-KERB',
-    hw: 'SW-HEADWALL', hwSnap: 'SW-HEADWALL-SNAP', plan: 'SW-PIT-PLAN', hwPlan: 'SW-HEADWALL-PLAN' },
+    hw: 'SW-HEADWALL', hwSnap: 'SW-HEADWALL-SNAP', plan: 'SW-PIT-PLAN', hwPlan: 'SW-HEADWALL-PLAN',
+    rcp: 'SW-RCP', rcpJoint: 'SW-RCP-JOINT', rcpSnap: 'SW-RCP-SNAP', rcpPlan: 'SW-RCP-PLAN' },
   stubs: true, invertPoints: true, facets: 'normal', splitHoles: false, planView: false,
 });
 
 // headwalls (Civilmart): series, product code, pipe stub, base point
 const defaultHeadwall = () => ({ series: 'qseal', code: 'HWQS-7C', stub: true, stubLen: 1000, od: null, datum: 'invert' });
-let S = { K: 'pit', P: preset('kerb'), E: defaultExport(), H: defaultHeadwall() };
+// reinforced concrete pipes (Humes): joint type -> load class -> size -> profile
+const defaultPipe = () => ({ type: 'bs', cls: 3, dn: 600, prof: 0, len: null, ring: true, band: true, grade: 0 });
+let S = { K: 'pit', P: preset('kerb'), E: defaultExport(), H: defaultHeadwall(), Q: defaultPipe() };
 try {
   let saved = JSON.parse(localStorage.getItem(STORE_KEY) || localStorage.getItem('pit-solid-builder-v5') || 'null');   // keep settings saved under the old name
   if (!saved) {   // carry v4 settings over with flat floors
@@ -1904,7 +2088,8 @@ try {
     S.P = Object.assign(base, saved.P, { lintel: Object.assign(base.lintel, saved.P.lintel), bench: Object.assign(base.bench, saved.P.bench), opening: Object.assign(base.opening, saved.P.opening),
       grate: Object.assign(base.grate, saved.P.grate), kerb: Object.assign(base.kerb, saved.P.kerb), chamber: Object.assign(base.chamber, saved.P.chamber) });
     S.E = Object.assign(defaultExport(), saved.E, { layers: Object.assign(defaultExport().layers, saved.E.layers) });
-    if (saved.K === 'headwall') S.K = 'headwall';
+    if (saved.K === 'headwall' || saved.K === 'pipe') S.K = saved.K;
+    if (saved.Q) { S.Q = Object.assign(defaultPipe(), saved.Q); try { Core.pipeSpec(S.Q); } catch (e) { S.Q = defaultPipe(); } }
     if (saved.H) { S.H = Object.assign(defaultHeadwall(), saved.H); try { Core.headwallSpec(S.H.code); } catch (e) { S.H = defaultHeadwall(); } }
   }
 } catch (e) { /* storage unavailable */ }
@@ -1927,6 +2112,7 @@ const SIDE_ANGLE = { R: 0, Bk: 90, L: 180, F: 270 };
 function syncPipeAngles() { for (const p of S.P.pipes) if (p.side in SIDE_ANGLE) p.angle = SIDE_ANGLE[p.side]; }
 function autoBlockName() {
   if (S.K === 'headwall') { try { const sp = Core.headwallSpec(S.H.code); return sp.code + (sp.indicative ? '_INDICATIVE' : ''); } catch (e) { return 'HEADWALL'; } }
+  if (S.K === 'pipe') { try { const q = Core.pipeSpec(S.Q); return `RCP_DN${q.dn}_C${q.cls}_${q.short}` + (q.nprof > 1 ? `_OD${q.od}` : ''); } catch (e) { return 'RCP'; } }
   const P = S.P;
   if (P.type === 'anti') return `AP_${P.L}x${P.W}` + chamberTag() + `_${P.kerb.profile}${P.lintel.pos === 'sag' ? '_SAG' : ''}`;
   if (hasLintelOpt(P)) {
@@ -1953,7 +2139,7 @@ const h = (tag, attrs = {}, ...kids) => {
   return el;
 };
 
-const rootObj = (root) => (root === 'E' ? S.E : root === 'H' ? S.H : root === 'S' ? S : S.P);
+const rootObj = (root) => (root === 'E' ? S.E : root === 'H' ? S.H : root === 'Q' ? S.Q : root === 'S' ? S : S.P);
 function num(label, root, path, o = {}) {
   const obj = rootObj(root);
   const v = get(obj, path);
@@ -2007,9 +2193,10 @@ function render() {
   const circ = P.shape === 'circ';
   const roof = P.top === 'roof';
   panel.innerHTML = '';
-  panel.append(h('div', { class: 'kind' }, seg('', 'S', 'K', [['pit', 'Pits & manholes'], ['headwall', 'Headwalls']],
+  panel.append(h('div', { class: 'kind' }, seg('', 'S', 'K', [['pit', 'Pits & manholes'], ['headwall', 'Headwalls'], ['pipe', 'Pipes']],
     { after: () => { if (S.E.blockAuto) S.E.block = ''; if (viewer) viewer.fitted = false; } })));
   if (S.K === 'headwall') { renderHeadwall(); return; }
+  if (S.K === 'pipe') { renderPipe(); return; }
 
   // 1 structure
   const typeSel = h('select', {});
@@ -2345,6 +2532,120 @@ function hudHeadwall(hud) {
   if (warns.length) hud.append(h('div', { class: 'warns' }, warns.map((w, i) => h('div', { class: i === 0 && modelErr ? 'err' : '' }, w))));
 }
 
+// ------------------------------------------------------------- pipe panel
+// keep the class / size / profile valid after the joint type or class changes
+function fixPipe() {
+  const Q = S.Q;
+  const cls = Core.pipeClasses(Q.type);
+  if (!cls.includes(+Q.cls)) Q.cls = cls.includes(3) ? 3 : cls[0];
+  const sizes = Core.pipeSizes(Q.type, Q.cls);
+  if (!sizes.includes(+Q.dn)) Q.dn = sizes.reduce((a, d) => (Math.abs(d - Q.dn) < Math.abs(a - Q.dn) ? d : a), sizes[0]);
+  const pr = Core.pipeProfiles(Q.type, Q.cls, Q.dn);
+  if (!pr.some((p) => p.i === +Q.prof)) Q.prof = pr[0].i;
+}
+function renderPipe() {
+  const Q = S.Q, E = S.E;
+  fixPipe();
+  let sp = null;
+  try { sp = Core.pipeSpec(Q); } catch (e) { sp = null; }
+  const T = Core.PIPE_TYPES;
+  // 1 pipe: joint type -> load class -> size -> profile
+  const s1 = [seg('Joint type', 'Q', 'type', Object.entries(T).map(([k, v]) => [k, k === 'fj' ? 'Flush joint' : k === 'bs' ? 'RRJ belled socket' : 'RRJ in-wall']), { after: () => { fixPipe(); Q.len = null; } })];
+  s1.push(h('div', { class: 'f wide', style: 'margin-top:10px' }, h('label', {}, 'Load class'),
+    chips(Core.pipeClasses(Q.type).map((c) => [`Class ${c}`, c === +Q.cls, () => { S.Q.cls = c; fixPipe(); changed(true); }]))));
+  s1.push(h('div', { class: 'f wide', style: 'margin-top:10px' }, h('label', {}, 'Size (DN)'),
+    chips(Core.pipeSizes(Q.type, Q.cls).map((d) => [String(d), d === +Q.dn, () => { S.Q.dn = d; fixPipe(); changed(true); }]))));
+  const prs = Core.pipeProfiles(Q.type, Q.cls, Q.dn);
+  if (prs.length > 1) s1.push(h('div', { class: 'f wide', style: 'margin-top:10px' }, h('label', {}, Q.type === 'bs' ? 'Profile (pipe OD · socket OD A)' : 'Profile (pipe OD)'),
+    chips(prs.map((p) => [Q.type === 'bs' ? `OD ${p.od} · A ${p.A}` : `OD ${p.od}`, p.i === +Q.prof, () => { S.Q.prof = p.i; changed(true); }]))));
+  if (sp) {
+    const dim = (lab, v, unit = 'mm') => h('div', { class: 'dimv' }, h('span', {}, lab), h('b', {}, v == null ? '–' : String(v)), h('i', {}, v == null ? '' : unit));
+    const d = [dim('Internal dia', sp.id), dim('Outside dia', sp.od), dim('Wall', +sp.t.toFixed(1))];
+    if (sp.type === 'bs') d.push(dim('A socket OD', sp.A), dim('G bell', sp.G), dim('H taper', sp.H));
+    d.push(dim('Mass', sp.kg, 'kg'), dim('Length', sp.len), dim('Test load', sp.test ? `${sp.test[0]}/${sp.test[1]}` : null, 'kN/m'));
+    s1.push(h('div', { class: 'dims' }, ...d));
+    s1.push(h('p', { class: 'hint' }, `Humes Table ${sp.table}: DN${sp.dn} class ${sp.cls} (${sp.cls <= 4 ? 'standard' : 'super'} strength). Test load is crack / ultimate (Table 2.1). ` +
+      (sp.type === 'bs' ? 'Belled socket pipes come in several profiles per size; the manual marks the ones available in most areas in bold, so confirm the profile with your local Humes plant. ' : '') +
+      (sp.restricted ? 'Restricted availability – check with Humes. ' : '') + 'IDs are subject to change without notice.'));
+  }
+  panel.append(sec('Pipe', '1', ...s1));
+  // 2 joint & length
+  const s2 = [h('div', { class: 'grid' },
+    num('Effective length', 'Q', 'len', { unit: 'mm', min: 500, allowEmpty: true, placeholder: sp ? String(sp.len) : '' }),
+    num('Grade (falls downstream)', 'Q', 'grade', { unit: '%', step: 0.1 }))];
+  if (Q.type === 'fj') s2.push(h('div', { style: 'margin-top:10px' }, chk('External band (EB) over the downstream joint', 'Q', 'band')));
+  else s2.push(h('div', { style: 'margin-top:10px' }, chk('Rubber ring on the spigot', 'Q', 'ring')));
+  s2.push(h('p', { class: 'hint' }, Q.type === 'fj'
+    ? 'Flush joint (Fig 3.0): outer lip with a sloped underside at the upstream end, inner nose at the downstream end, minimum 1/3 interlock. The band is shown in its installed position, centred over the downstream joint.'
+    : Q.type === 'bs'
+      ? 'Belled socket upstream, spigot downstream (lay spigot into socket). Socket OD A, bell G and taper H are table values; the socket bore, spigot groove and ring are proportioned from the manual’s joint figures (indicative). Effective length excludes the socket.'
+      : 'In-wall joint: constant OD, socket recessed into the inside of the wall at the upstream end, spigot stepped down at the downstream end. Socket depth ≈ wall thickness and the joint details are proportioned from the manual’s figures (indicative).'));
+  panel.append(sec('Joint & length', '2', ...s2));
+  // 3 placement & export
+  const u = E.units;
+  const s3 = [
+    seg('Drawing units', 'E', 'units', [['m', 'Metres'], ['mm', 'Millimetres']], { noGeom: true }),
+    h('div', { class: 'grid', style: 'margin-top:10px' },
+      num('Easting / X', 'E', 'x', { unit: u }), num('Northing / Y', 'E', 'y', { unit: u }),
+      num('Invert RL / Z', 'E', 'z', { unit: u }), num('Rotation', 'E', 'rot', { unit: '° CCW' })),
+    h('div', { style: 'margin-top:10px' }, seg('Placement', 'E', 'placement', [['block', 'Block + insert'], ['plain', 'Plain solids']], { noGeom: true })),
+    h('div', { class: 'grid', style: 'margin-top:10px' },
+      E.placement === 'block' ? txt('Block name', 'E', 'block', { placeholder: autoBlockName(), after: () => { S.E.blockAuto = !S.E.block; } }) : null,
+      sel('Curve facets', 'E', 'facets', [['coarse', 'Coarse (32)'], ['normal', 'Normal (64)'], ['fine', 'Fine (96)']], { rerender: false }),
+      txt('Pipe layer', 'E', 'layers.rcp'), txt(Q.type === 'fj' ? 'Band layer' : 'Ring layer', 'E', 'layers.rcpJoint'),
+      txt('Snap point layer', 'E', 'layers.rcpSnap'),
+      E.planView ? txt('Plan view layer', 'E', 'layers.rcpPlan') : null),
+    h('div', { style: 'margin-top:10px;display:grid;gap:8px' }, chk('2D plan view block (at elevation 0)', 'E', 'planView', { noGeom: true }),
+      chk('Snap points + labels', 'E', 'invertPoints', { noGeom: true }),
+      chk('Split faces with holes (compatibility mode)', 'E', 'splitHoles', { noGeom: true })),
+    h('div', { class: 'dl' },
+      h('button', { type: 'button', class: 'btn primary block', id: 'dlSolid', onclick: () => download('solid') }, dlIcon(), 'Download DXF – 3D solids'),
+      h('button', { type: 'button', class: 'btn block', id: 'dlFaces', onclick: () => download('faces') }, 'Download DXF – 3DFACE mesh')),
+    h('p', { class: 'hint' }, planHint()),
+    h('p', { class: 'hint' }, `+X runs down the pipe (with the flow), +Y to the left, +Z up; rotation turns +X. Insertion point = internal invert at ${Q.type === 'fj' ? 'the upstream joint line' : 'the socket shoulder'}. Snap points: invert at each end, obvert, and NEXT PIPE (effective length + nominal laying gap downstream), where the next pipe’s insertion point goes.`),
+  ];
+  panel.append(sec('Placement & export', '3', ...s3));
+  panel.append(h('div', { class: 'foot' }, 'Humes steel reinforced concrete pipes (Concrete Pipe Reference Manual, Tables 3.1, 4.2 and 4.3) as solids. Barrel ID and OD and the socket dimensions are table values; joint profiles are indicative. No lifting holes, witness marks or reinforcement. Not affiliated with Humes – check against current Humes data.'));
+}
+
+function hudPipe(hud) {
+  const E = S.E;
+  let sp = null; try { sp = Core.pipeSpec(S.Q); } catch (e) { /* ignore */ }
+  hud.append(h('div', { class: 't' }, sp ? `DN${sp.dn} class ${sp.cls} – ${sp.label}` : 'Pipe'));
+  const m = model && model.kind === 'pipe' ? model : null;
+  if (!m) { hud.append(h('div', { class: 'warns' }, h('div', { class: 'err' }, modelErr || 'Building…'))); return; }
+  const q = m.spec, s = m.structure;
+  const k = E.units === 'm' ? 0.001 : 1, dp = E.units === 'm' ? 3 : 0;
+  const zRL = (z) => fmtN(+E.z + z * k, dp);
+  const mass = (s.volume / 1e9) * 2600;
+  const rows = [
+    ['ID × OD (wall)', `${fmtN(q.id)} × ${fmtN(q.od)} (${fmtN(q.t, q.t % 1 ? 1 : 0)})`],
+    ['Effective / overall length', `${fmtN(q.Le)} / ${fmtN(q.overall)}`],
+    ['Concrete volume', fmtN(s.volume / 1e9, 3) + ' m³'],
+    ['Mass @ 2.6 t/m³', `${fmtN(mass, 0)} kg (table ${fmtN(q.Le === q.len ? q.kg : (q.kg * q.Le) / q.len)}${q.Le === q.len ? '' : ' pro rata'})`],
+  ];
+  if (q.type === 'bs') rows.push(['Socket A × G × H', `${q.A} × ${q.G} × ${q.H}`]);
+  if (q.test) rows.push(['Test load crack / ult.', `${q.test[0]} / ${q.test[1]} kN/m`]);
+  if (q.defl) rows.push(['Max joint deflection', `${q.defl[1]}° · ${q.defl[0]} mm/pipe · R ${q.defl[2]} m`]);
+  if (q.gap) rows.push(['Laying gap nom. / max', `${q.gap[0]} / ${q.gap[1]} mm`]);
+  if (q.jload) rows.push(['Jointing load', `${q.jload} kg`]);
+  const tb = h('table', {});
+  rows.forEach(([a, b], i) => tb.append(h('tr', { class: i === 2 || i >= 4 ? 'hide-m' : '' }, h('td', {}, a), h('td', {}, b))));
+  const iv = m.inverts;
+  tb.append(h('tr', { class: 'sep' }, h('td', {}, 'IL upstream end'), h('td', {}, zRL(iv[0].pos[2]))));
+  tb.append(h('tr', {}, h('td', {}, 'IL downstream end'), h('td', {}, zRL(iv[1].pos[2]))));
+  if (q.grade) tb.append(h('tr', { class: 'hide-m' }, h('td', {}, 'Grade'), h('td', {}, `${fmtN(q.grade * 100, 2)} % (1 in ${fmtN(1 / q.grade, 0)})`)));
+  const nf = (x) => (S.E.splitHoles ? x.polys.length : x.faces.length);
+  const all = Core.solidList(m).map(([, x]) => x);
+  tb.append(h('tr', { class: 'sep hide-m' }, h('td', {}, 'Solids / planar faces'), h('td', {}, `${all.length} / ${fmtN(all.reduce((a, x) => a + nf(x), 0))}`)));
+  tb.append(h('tr', { class: 'hide-m' }, h('td', {}, 'Facet chord error'), h('td', {}, `≤ ${fmtN(((q.type === 'bs' ? q.A : q.od) / 2) * (1 / Math.cos(Math.PI / q.N) - 1), 1)} mm`)));
+  hud.append(tb);
+  const warns = [...m.warnings];
+  if (E.placement === 'plain' && Math.max(Math.abs(E.x), Math.abs(E.y)) * (E.units === 'm' ? 1000 : 1) > 1e7) warns.push('Plain solids at large coordinates lose ACIS precision – use Block + insert.');
+  if (modelErr) warns.unshift('Last change failed: ' + modelErr);
+  if (warns.length) hud.append(h('div', { class: 'warns' }, warns.map((w, i) => h('div', { class: i === 0 && modelErr ? 'err' : '' }, w))));
+}
+
 const dlIcon = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', '16'); s.setAttribute('height', '16'); s.setAttribute('viewBox', '0 0 16 16'); s.innerHTML = '<path d="M8 2v8m0 0 3.2-3.2M8 10 4.8 6.8M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'; return s; };
 
 // ------------------------------------------------------------- rebuild
@@ -2367,6 +2668,7 @@ function rebuild() {
   try {
     const t0 = performance.now();
     if (S.K === 'headwall') model = Core.buildHeadwall(Object.assign({}, S.H, { seg, segPipe }), wasm);
+    else if (S.K === 'pipe') model = Core.buildPipe(Object.assign({}, S.Q, { seg }), wasm);
     else model = Core.buildModel(P, wasm);
     model.ms = performance.now() - t0;
     model.params = P;
@@ -2393,9 +2695,12 @@ function updateHud() {
   const P = S.P, E = S.E;
   if (!wasm) return;
   hud.innerHTML = '';
-  const lg = document.querySelector('.legend .lg-grate'); if (lg) lg.hidden = S.K === 'headwall';
+  const lg = document.querySelector('.legend .lg-grate'); if (lg) lg.hidden = S.K !== 'pit';
+  const lp = document.querySelector('.legend .lg-pipe');
+  if (lp) { lp.lastChild.textContent = S.K === 'pipe' ? 'Ring / band' : 'Pipe stubs'; lp.firstChild.style.background = S.K === 'pipe' ? '#34363a' : '#7f8a96'; }
   if (S.K === 'headwall') { hudHeadwall(hud); return; }
-  if (model && model.kind === 'headwall') model = null;
+  if (S.K === 'pipe') { hudPipe(hud); return; }
+  if (model && model.kind !== 'pit' && model.kind) model = null;
   const ch = model && model.chamber;
   const title = h('div', { class: 't' }, `${TYPES[P.type].short} – ${P.shape === 'circ' ? 'Ø' + P.D : P.L + '×' + P.W}` + (ch ? ` on ${ch.circ ? 'Ø' + ch.D : ch.L + '×' + ch.W} chamber` : ''));
   hud.append(title);
@@ -2445,7 +2750,8 @@ function download(format) {
   if (!model) return;
   const E = S.E;
   const block = (E.block || autoBlockName()).trim();
-  const layers = model.kind === 'headwall' ? { struct: E.layers.hw, pipes: E.layers.pipes, inv: E.layers.hwSnap, plan: E.layers.hwPlan } : E.layers;
+  const layers = model.kind === 'headwall' ? { struct: E.layers.hw, pipes: E.layers.pipes, inv: E.layers.hwSnap, plan: E.layers.hwPlan }
+    : model.kind === 'pipe' ? { struct: E.layers.rcp, pipes: E.layers.rcpJoint, inv: E.layers.rcpSnap, plan: E.layers.rcpPlan } : E.layers;
   const dxf = Core.buildDXF(model, {
     template: DXF_TEMPLATE, format, units: E.units, placement: E.placement,
     x: E.x, y: E.y, z: E.z, rot: E.rot, block, layers, invertPoints: E.invertPoints, splitHoles: E.splitHoles, planView: !!E.planView,
@@ -2529,7 +2835,7 @@ class Viewer {
     if (mdl.frame) add(mdl.frame, [0.24, 0.25, 0.27], [0.08, 0.08, 0.09]);
     if (mdl.grate) add(mdl.grate, [0.29, 0.30, 0.32], [0.10, 0.10, 0.11]);
     for (const k of mdl.kerbs || []) add(k, k.part === 'apron' ? [0.74, 0.74, 0.73] : [0.88, 0.88, 0.87], [0.27, 0.27, 0.27]);
-    for (const s of mdl.stubs) add(s, [0.50, 0.54, 0.59], [0.16, 0.18, 0.21]);
+    for (const s of mdl.stubs) add(s, this.kind === 'pipe' ? [0.20, 0.21, 0.23] : [0.50, 0.54, 0.59], this.kind === 'pipe' ? [0.05, 0.05, 0.06] : [0.16, 0.18, 0.21]);
     // bounds
     let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < tri.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], tri[i + k]); hi[k] = Math.max(hi[k], tri[i + k]); }
@@ -2563,9 +2869,13 @@ class Viewer {
   setView(v) {
     const d = Math.PI / 180;
     // headwalls: look into the outlet (from downstream, slightly left)
-    const V = { iso: this.kind === 'headwall' ? [25, 30] : [-60, 28], plan: [-90, 89.9], front: [-90, 0], side: [0, 0] }[v];
+    // pipes: from the -Y side so the section cut runs along the pipe and shows the joints
+    const V = { iso: this.kind === 'headwall' ? [25, 30] : this.kind === 'pipe' ? [-64, 20] : [-60, 28], plan: [-90, 89.9], front: [-90, 0], side: [0, 0] }[v];
     this.cam.th = V[0] * d; this.cam.ph = V[1] * d; this.cam.ortho = v !== 'iso';
-    this.fit(); this.draw();
+    this.fit();
+    // long pipes run under the summary panel: nudge the model right and down
+    if (this.kind === 'pipe' && v === 'iso' && this.c.clientWidth > 700) { this.cam.r *= 1.1; this.pan(this.c.clientWidth * 0.06, this.c.clientHeight * 0.06); }
+    this.draw();
   }
   eye() { const c = this.cam; return [c.tgt[0] + c.r * Math.cos(c.ph) * Math.cos(c.th), c.tgt[1] + c.r * Math.cos(c.ph) * Math.sin(c.th), c.tgt[2] + c.r * Math.sin(c.ph)]; }
   draw() {
@@ -2592,7 +2902,8 @@ class Viewer {
     const right = nrm(crs([0, 0, 1], vd));
     gl.uniform3fv(this.loc.uL, nrm([vd[0] + 0.45 * right[0], vd[1] + 0.45 * right[1], vd[2] + 0.6]));
     gl.uniform3fv(this.loc.uCut, [0.95, 0.72, 0.02]);
-    const cn = [Math.cos(cam.th), Math.sin(cam.th), 0];
+    // pipes are cut on their axis (Y = 0) so the cutaway shows the joint profiles
+    const cn = this.kind === 'pipe' ? [0, Math.sin(cam.th) < 0 ? -1 : 1, 0] : [Math.cos(cam.th), Math.sin(cam.th), 0];
     const cc = [(this.lo[0] + this.hi[0]) / 2, (this.lo[1] + this.hi[1]) / 2, 0];
     gl.uniform4fv(this.loc.uClip, [cn[0], cn[1], 0, dt(cn, cc)]);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);

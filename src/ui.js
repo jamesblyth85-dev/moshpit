@@ -83,13 +83,16 @@ function preset(type) {
 const defaultExport = () => ({
   units: 'm', x: 0, y: 0, z: 0, rot: 0, placement: 'block', block: '', blockAuto: true,
   layers: { struct: 'SW-PIT', pipes: 'SW-PIPE-STUB', inv: 'SW-PIT-INVERT', lintel: 'SW-PIT-LINTEL', grate: 'SW-PIT-GRATE', kerb: 'SW-KERB',
-    hw: 'SW-HEADWALL', hwSnap: 'SW-HEADWALL-SNAP', plan: 'SW-PIT-PLAN', hwPlan: 'SW-HEADWALL-PLAN' },
+    hw: 'SW-HEADWALL', hwSnap: 'SW-HEADWALL-SNAP', plan: 'SW-PIT-PLAN', hwPlan: 'SW-HEADWALL-PLAN',
+    rcp: 'SW-RCP', rcpJoint: 'SW-RCP-JOINT', rcpSnap: 'SW-RCP-SNAP', rcpPlan: 'SW-RCP-PLAN' },
   stubs: true, invertPoints: true, facets: 'normal', splitHoles: false, planView: false,
 });
 
 // headwalls (Civilmart): series, product code, pipe stub, base point
 const defaultHeadwall = () => ({ series: 'qseal', code: 'HWQS-7C', stub: true, stubLen: 1000, od: null, datum: 'invert' });
-let S = { K: 'pit', P: preset('kerb'), E: defaultExport(), H: defaultHeadwall() };
+// reinforced concrete pipes (Humes): joint type -> load class -> size -> profile
+const defaultPipe = () => ({ type: 'bs', cls: 3, dn: 600, prof: 0, len: null, ring: true, band: true, grade: 0 });
+let S = { K: 'pit', P: preset('kerb'), E: defaultExport(), H: defaultHeadwall(), Q: defaultPipe() };
 try {
   let saved = JSON.parse(localStorage.getItem(STORE_KEY) || localStorage.getItem('pit-solid-builder-v5') || 'null');   // keep settings saved under the old name
   if (!saved) {   // carry v4 settings over with flat floors
@@ -101,7 +104,8 @@ try {
     S.P = Object.assign(base, saved.P, { lintel: Object.assign(base.lintel, saved.P.lintel), bench: Object.assign(base.bench, saved.P.bench), opening: Object.assign(base.opening, saved.P.opening),
       grate: Object.assign(base.grate, saved.P.grate), kerb: Object.assign(base.kerb, saved.P.kerb), chamber: Object.assign(base.chamber, saved.P.chamber) });
     S.E = Object.assign(defaultExport(), saved.E, { layers: Object.assign(defaultExport().layers, saved.E.layers) });
-    if (saved.K === 'headwall') S.K = 'headwall';
+    if (saved.K === 'headwall' || saved.K === 'pipe') S.K = saved.K;
+    if (saved.Q) { S.Q = Object.assign(defaultPipe(), saved.Q); try { Core.pipeSpec(S.Q); } catch (e) { S.Q = defaultPipe(); } }
     if (saved.H) { S.H = Object.assign(defaultHeadwall(), saved.H); try { Core.headwallSpec(S.H.code); } catch (e) { S.H = defaultHeadwall(); } }
   }
 } catch (e) { /* storage unavailable */ }
@@ -124,6 +128,7 @@ const SIDE_ANGLE = { R: 0, Bk: 90, L: 180, F: 270 };
 function syncPipeAngles() { for (const p of S.P.pipes) if (p.side in SIDE_ANGLE) p.angle = SIDE_ANGLE[p.side]; }
 function autoBlockName() {
   if (S.K === 'headwall') { try { const sp = Core.headwallSpec(S.H.code); return sp.code + (sp.indicative ? '_INDICATIVE' : ''); } catch (e) { return 'HEADWALL'; } }
+  if (S.K === 'pipe') { try { const q = Core.pipeSpec(S.Q); return `RCP_DN${q.dn}_C${q.cls}_${q.short}` + (q.nprof > 1 ? `_OD${q.od}` : ''); } catch (e) { return 'RCP'; } }
   const P = S.P;
   if (P.type === 'anti') return `AP_${P.L}x${P.W}` + chamberTag() + `_${P.kerb.profile}${P.lintel.pos === 'sag' ? '_SAG' : ''}`;
   if (hasLintelOpt(P)) {
@@ -150,7 +155,7 @@ const h = (tag, attrs = {}, ...kids) => {
   return el;
 };
 
-const rootObj = (root) => (root === 'E' ? S.E : root === 'H' ? S.H : root === 'S' ? S : S.P);
+const rootObj = (root) => (root === 'E' ? S.E : root === 'H' ? S.H : root === 'Q' ? S.Q : root === 'S' ? S : S.P);
 function num(label, root, path, o = {}) {
   const obj = rootObj(root);
   const v = get(obj, path);
@@ -204,9 +209,10 @@ function render() {
   const circ = P.shape === 'circ';
   const roof = P.top === 'roof';
   panel.innerHTML = '';
-  panel.append(h('div', { class: 'kind' }, seg('', 'S', 'K', [['pit', 'Pits & manholes'], ['headwall', 'Headwalls']],
+  panel.append(h('div', { class: 'kind' }, seg('', 'S', 'K', [['pit', 'Pits & manholes'], ['headwall', 'Headwalls'], ['pipe', 'Pipes']],
     { after: () => { if (S.E.blockAuto) S.E.block = ''; if (viewer) viewer.fitted = false; } })));
   if (S.K === 'headwall') { renderHeadwall(); return; }
+  if (S.K === 'pipe') { renderPipe(); return; }
 
   // 1 structure
   const typeSel = h('select', {});
@@ -542,6 +548,120 @@ function hudHeadwall(hud) {
   if (warns.length) hud.append(h('div', { class: 'warns' }, warns.map((w, i) => h('div', { class: i === 0 && modelErr ? 'err' : '' }, w))));
 }
 
+// ------------------------------------------------------------- pipe panel
+// keep the class / size / profile valid after the joint type or class changes
+function fixPipe() {
+  const Q = S.Q;
+  const cls = Core.pipeClasses(Q.type);
+  if (!cls.includes(+Q.cls)) Q.cls = cls.includes(3) ? 3 : cls[0];
+  const sizes = Core.pipeSizes(Q.type, Q.cls);
+  if (!sizes.includes(+Q.dn)) Q.dn = sizes.reduce((a, d) => (Math.abs(d - Q.dn) < Math.abs(a - Q.dn) ? d : a), sizes[0]);
+  const pr = Core.pipeProfiles(Q.type, Q.cls, Q.dn);
+  if (!pr.some((p) => p.i === +Q.prof)) Q.prof = pr[0].i;
+}
+function renderPipe() {
+  const Q = S.Q, E = S.E;
+  fixPipe();
+  let sp = null;
+  try { sp = Core.pipeSpec(Q); } catch (e) { sp = null; }
+  const T = Core.PIPE_TYPES;
+  // 1 pipe: joint type -> load class -> size -> profile
+  const s1 = [seg('Joint type', 'Q', 'type', Object.entries(T).map(([k, v]) => [k, k === 'fj' ? 'Flush joint' : k === 'bs' ? 'RRJ belled socket' : 'RRJ in-wall']), { after: () => { fixPipe(); Q.len = null; } })];
+  s1.push(h('div', { class: 'f wide', style: 'margin-top:10px' }, h('label', {}, 'Load class'),
+    chips(Core.pipeClasses(Q.type).map((c) => [`Class ${c}`, c === +Q.cls, () => { S.Q.cls = c; fixPipe(); changed(true); }]))));
+  s1.push(h('div', { class: 'f wide', style: 'margin-top:10px' }, h('label', {}, 'Size (DN)'),
+    chips(Core.pipeSizes(Q.type, Q.cls).map((d) => [String(d), d === +Q.dn, () => { S.Q.dn = d; fixPipe(); changed(true); }]))));
+  const prs = Core.pipeProfiles(Q.type, Q.cls, Q.dn);
+  if (prs.length > 1) s1.push(h('div', { class: 'f wide', style: 'margin-top:10px' }, h('label', {}, Q.type === 'bs' ? 'Profile (pipe OD · socket OD A)' : 'Profile (pipe OD)'),
+    chips(prs.map((p) => [Q.type === 'bs' ? `OD ${p.od} · A ${p.A}` : `OD ${p.od}`, p.i === +Q.prof, () => { S.Q.prof = p.i; changed(true); }]))));
+  if (sp) {
+    const dim = (lab, v, unit = 'mm') => h('div', { class: 'dimv' }, h('span', {}, lab), h('b', {}, v == null ? '–' : String(v)), h('i', {}, v == null ? '' : unit));
+    const d = [dim('Internal dia', sp.id), dim('Outside dia', sp.od), dim('Wall', +sp.t.toFixed(1))];
+    if (sp.type === 'bs') d.push(dim('A socket OD', sp.A), dim('G bell', sp.G), dim('H taper', sp.H));
+    d.push(dim('Mass', sp.kg, 'kg'), dim('Length', sp.len), dim('Test load', sp.test ? `${sp.test[0]}/${sp.test[1]}` : null, 'kN/m'));
+    s1.push(h('div', { class: 'dims' }, ...d));
+    s1.push(h('p', { class: 'hint' }, `Humes Table ${sp.table}: DN${sp.dn} class ${sp.cls} (${sp.cls <= 4 ? 'standard' : 'super'} strength). Test load is crack / ultimate (Table 2.1). ` +
+      (sp.type === 'bs' ? 'Belled socket pipes come in several profiles per size; the manual marks the ones available in most areas in bold, so confirm the profile with your local Humes plant. ' : '') +
+      (sp.restricted ? 'Restricted availability – check with Humes. ' : '') + 'IDs are subject to change without notice.'));
+  }
+  panel.append(sec('Pipe', '1', ...s1));
+  // 2 joint & length
+  const s2 = [h('div', { class: 'grid' },
+    num('Effective length', 'Q', 'len', { unit: 'mm', min: 500, allowEmpty: true, placeholder: sp ? String(sp.len) : '' }),
+    num('Grade (falls downstream)', 'Q', 'grade', { unit: '%', step: 0.1 }))];
+  if (Q.type === 'fj') s2.push(h('div', { style: 'margin-top:10px' }, chk('External band (EB) over the downstream joint', 'Q', 'band')));
+  else s2.push(h('div', { style: 'margin-top:10px' }, chk('Rubber ring on the spigot', 'Q', 'ring')));
+  s2.push(h('p', { class: 'hint' }, Q.type === 'fj'
+    ? 'Flush joint (Fig 3.0): outer lip with a sloped underside at the upstream end, inner nose at the downstream end, minimum 1/3 interlock. The band is shown in its installed position, centred over the downstream joint.'
+    : Q.type === 'bs'
+      ? 'Belled socket upstream, spigot downstream (lay spigot into socket). Socket OD A, bell G and taper H are table values; the socket bore, spigot groove and ring are proportioned from the manual’s joint figures (indicative). Effective length excludes the socket.'
+      : 'In-wall joint: constant OD, socket recessed into the inside of the wall at the upstream end, spigot stepped down at the downstream end. Socket depth ≈ wall thickness and the joint details are proportioned from the manual’s figures (indicative).'));
+  panel.append(sec('Joint & length', '2', ...s2));
+  // 3 placement & export
+  const u = E.units;
+  const s3 = [
+    seg('Drawing units', 'E', 'units', [['m', 'Metres'], ['mm', 'Millimetres']], { noGeom: true }),
+    h('div', { class: 'grid', style: 'margin-top:10px' },
+      num('Easting / X', 'E', 'x', { unit: u }), num('Northing / Y', 'E', 'y', { unit: u }),
+      num('Invert RL / Z', 'E', 'z', { unit: u }), num('Rotation', 'E', 'rot', { unit: '° CCW' })),
+    h('div', { style: 'margin-top:10px' }, seg('Placement', 'E', 'placement', [['block', 'Block + insert'], ['plain', 'Plain solids']], { noGeom: true })),
+    h('div', { class: 'grid', style: 'margin-top:10px' },
+      E.placement === 'block' ? txt('Block name', 'E', 'block', { placeholder: autoBlockName(), after: () => { S.E.blockAuto = !S.E.block; } }) : null,
+      sel('Curve facets', 'E', 'facets', [['coarse', 'Coarse (32)'], ['normal', 'Normal (64)'], ['fine', 'Fine (96)']], { rerender: false }),
+      txt('Pipe layer', 'E', 'layers.rcp'), txt(Q.type === 'fj' ? 'Band layer' : 'Ring layer', 'E', 'layers.rcpJoint'),
+      txt('Snap point layer', 'E', 'layers.rcpSnap'),
+      E.planView ? txt('Plan view layer', 'E', 'layers.rcpPlan') : null),
+    h('div', { style: 'margin-top:10px;display:grid;gap:8px' }, chk('2D plan view block (at elevation 0)', 'E', 'planView', { noGeom: true }),
+      chk('Snap points + labels', 'E', 'invertPoints', { noGeom: true }),
+      chk('Split faces with holes (compatibility mode)', 'E', 'splitHoles', { noGeom: true })),
+    h('div', { class: 'dl' },
+      h('button', { type: 'button', class: 'btn primary block', id: 'dlSolid', onclick: () => download('solid') }, dlIcon(), 'Download DXF – 3D solids'),
+      h('button', { type: 'button', class: 'btn block', id: 'dlFaces', onclick: () => download('faces') }, 'Download DXF – 3DFACE mesh')),
+    h('p', { class: 'hint' }, planHint()),
+    h('p', { class: 'hint' }, `+X runs down the pipe (with the flow), +Y to the left, +Z up; rotation turns +X. Insertion point = internal invert at ${Q.type === 'fj' ? 'the upstream joint line' : 'the socket shoulder'}. Snap points: invert at each end, obvert, and NEXT PIPE (effective length + nominal laying gap downstream), where the next pipe’s insertion point goes.`),
+  ];
+  panel.append(sec('Placement & export', '3', ...s3));
+  panel.append(h('div', { class: 'foot' }, 'Humes steel reinforced concrete pipes (Concrete Pipe Reference Manual, Tables 3.1, 4.2 and 4.3) as solids. Barrel ID and OD and the socket dimensions are table values; joint profiles are indicative. No lifting holes, witness marks or reinforcement. Not affiliated with Humes – check against current Humes data.'));
+}
+
+function hudPipe(hud) {
+  const E = S.E;
+  let sp = null; try { sp = Core.pipeSpec(S.Q); } catch (e) { /* ignore */ }
+  hud.append(h('div', { class: 't' }, sp ? `DN${sp.dn} class ${sp.cls} – ${sp.label}` : 'Pipe'));
+  const m = model && model.kind === 'pipe' ? model : null;
+  if (!m) { hud.append(h('div', { class: 'warns' }, h('div', { class: 'err' }, modelErr || 'Building…'))); return; }
+  const q = m.spec, s = m.structure;
+  const k = E.units === 'm' ? 0.001 : 1, dp = E.units === 'm' ? 3 : 0;
+  const zRL = (z) => fmtN(+E.z + z * k, dp);
+  const mass = (s.volume / 1e9) * 2600;
+  const rows = [
+    ['ID × OD (wall)', `${fmtN(q.id)} × ${fmtN(q.od)} (${fmtN(q.t, q.t % 1 ? 1 : 0)})`],
+    ['Effective / overall length', `${fmtN(q.Le)} / ${fmtN(q.overall)}`],
+    ['Concrete volume', fmtN(s.volume / 1e9, 3) + ' m³'],
+    ['Mass @ 2.6 t/m³', `${fmtN(mass, 0)} kg (table ${fmtN(q.Le === q.len ? q.kg : (q.kg * q.Le) / q.len)}${q.Le === q.len ? '' : ' pro rata'})`],
+  ];
+  if (q.type === 'bs') rows.push(['Socket A × G × H', `${q.A} × ${q.G} × ${q.H}`]);
+  if (q.test) rows.push(['Test load crack / ult.', `${q.test[0]} / ${q.test[1]} kN/m`]);
+  if (q.defl) rows.push(['Max joint deflection', `${q.defl[1]}° · ${q.defl[0]} mm/pipe · R ${q.defl[2]} m`]);
+  if (q.gap) rows.push(['Laying gap nom. / max', `${q.gap[0]} / ${q.gap[1]} mm`]);
+  if (q.jload) rows.push(['Jointing load', `${q.jload} kg`]);
+  const tb = h('table', {});
+  rows.forEach(([a, b], i) => tb.append(h('tr', { class: i === 2 || i >= 4 ? 'hide-m' : '' }, h('td', {}, a), h('td', {}, b))));
+  const iv = m.inverts;
+  tb.append(h('tr', { class: 'sep' }, h('td', {}, 'IL upstream end'), h('td', {}, zRL(iv[0].pos[2]))));
+  tb.append(h('tr', {}, h('td', {}, 'IL downstream end'), h('td', {}, zRL(iv[1].pos[2]))));
+  if (q.grade) tb.append(h('tr', { class: 'hide-m' }, h('td', {}, 'Grade'), h('td', {}, `${fmtN(q.grade * 100, 2)} % (1 in ${fmtN(1 / q.grade, 0)})`)));
+  const nf = (x) => (S.E.splitHoles ? x.polys.length : x.faces.length);
+  const all = Core.solidList(m).map(([, x]) => x);
+  tb.append(h('tr', { class: 'sep hide-m' }, h('td', {}, 'Solids / planar faces'), h('td', {}, `${all.length} / ${fmtN(all.reduce((a, x) => a + nf(x), 0))}`)));
+  tb.append(h('tr', { class: 'hide-m' }, h('td', {}, 'Facet chord error'), h('td', {}, `≤ ${fmtN(((q.type === 'bs' ? q.A : q.od) / 2) * (1 / Math.cos(Math.PI / q.N) - 1), 1)} mm`)));
+  hud.append(tb);
+  const warns = [...m.warnings];
+  if (E.placement === 'plain' && Math.max(Math.abs(E.x), Math.abs(E.y)) * (E.units === 'm' ? 1000 : 1) > 1e7) warns.push('Plain solids at large coordinates lose ACIS precision – use Block + insert.');
+  if (modelErr) warns.unshift('Last change failed: ' + modelErr);
+  if (warns.length) hud.append(h('div', { class: 'warns' }, warns.map((w, i) => h('div', { class: i === 0 && modelErr ? 'err' : '' }, w))));
+}
+
 const dlIcon = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('width', '16'); s.setAttribute('height', '16'); s.setAttribute('viewBox', '0 0 16 16'); s.innerHTML = '<path d="M8 2v8m0 0 3.2-3.2M8 10 4.8 6.8M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'; return s; };
 
 // ------------------------------------------------------------- rebuild
@@ -564,6 +684,7 @@ function rebuild() {
   try {
     const t0 = performance.now();
     if (S.K === 'headwall') model = Core.buildHeadwall(Object.assign({}, S.H, { seg, segPipe }), wasm);
+    else if (S.K === 'pipe') model = Core.buildPipe(Object.assign({}, S.Q, { seg }), wasm);
     else model = Core.buildModel(P, wasm);
     model.ms = performance.now() - t0;
     model.params = P;
@@ -590,9 +711,12 @@ function updateHud() {
   const P = S.P, E = S.E;
   if (!wasm) return;
   hud.innerHTML = '';
-  const lg = document.querySelector('.legend .lg-grate'); if (lg) lg.hidden = S.K === 'headwall';
+  const lg = document.querySelector('.legend .lg-grate'); if (lg) lg.hidden = S.K !== 'pit';
+  const lp = document.querySelector('.legend .lg-pipe');
+  if (lp) { lp.lastChild.textContent = S.K === 'pipe' ? 'Ring / band' : 'Pipe stubs'; lp.firstChild.style.background = S.K === 'pipe' ? '#34363a' : '#7f8a96'; }
   if (S.K === 'headwall') { hudHeadwall(hud); return; }
-  if (model && model.kind === 'headwall') model = null;
+  if (S.K === 'pipe') { hudPipe(hud); return; }
+  if (model && model.kind !== 'pit' && model.kind) model = null;
   const ch = model && model.chamber;
   const title = h('div', { class: 't' }, `${TYPES[P.type].short} – ${P.shape === 'circ' ? 'Ø' + P.D : P.L + '×' + P.W}` + (ch ? ` on ${ch.circ ? 'Ø' + ch.D : ch.L + '×' + ch.W} chamber` : ''));
   hud.append(title);
@@ -642,7 +766,8 @@ function download(format) {
   if (!model) return;
   const E = S.E;
   const block = (E.block || autoBlockName()).trim();
-  const layers = model.kind === 'headwall' ? { struct: E.layers.hw, pipes: E.layers.pipes, inv: E.layers.hwSnap, plan: E.layers.hwPlan } : E.layers;
+  const layers = model.kind === 'headwall' ? { struct: E.layers.hw, pipes: E.layers.pipes, inv: E.layers.hwSnap, plan: E.layers.hwPlan }
+    : model.kind === 'pipe' ? { struct: E.layers.rcp, pipes: E.layers.rcpJoint, inv: E.layers.rcpSnap, plan: E.layers.rcpPlan } : E.layers;
   const dxf = Core.buildDXF(model, {
     template: DXF_TEMPLATE, format, units: E.units, placement: E.placement,
     x: E.x, y: E.y, z: E.z, rot: E.rot, block, layers, invertPoints: E.invertPoints, splitHoles: E.splitHoles, planView: !!E.planView,
@@ -726,7 +851,7 @@ class Viewer {
     if (mdl.frame) add(mdl.frame, [0.24, 0.25, 0.27], [0.08, 0.08, 0.09]);
     if (mdl.grate) add(mdl.grate, [0.29, 0.30, 0.32], [0.10, 0.10, 0.11]);
     for (const k of mdl.kerbs || []) add(k, k.part === 'apron' ? [0.74, 0.74, 0.73] : [0.88, 0.88, 0.87], [0.27, 0.27, 0.27]);
-    for (const s of mdl.stubs) add(s, [0.50, 0.54, 0.59], [0.16, 0.18, 0.21]);
+    for (const s of mdl.stubs) add(s, this.kind === 'pipe' ? [0.20, 0.21, 0.23] : [0.50, 0.54, 0.59], this.kind === 'pipe' ? [0.05, 0.05, 0.06] : [0.16, 0.18, 0.21]);
     // bounds
     let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < tri.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], tri[i + k]); hi[k] = Math.max(hi[k], tri[i + k]); }
@@ -760,9 +885,13 @@ class Viewer {
   setView(v) {
     const d = Math.PI / 180;
     // headwalls: look into the outlet (from downstream, slightly left)
-    const V = { iso: this.kind === 'headwall' ? [25, 30] : [-60, 28], plan: [-90, 89.9], front: [-90, 0], side: [0, 0] }[v];
+    // pipes: from the -Y side so the section cut runs along the pipe and shows the joints
+    const V = { iso: this.kind === 'headwall' ? [25, 30] : this.kind === 'pipe' ? [-64, 20] : [-60, 28], plan: [-90, 89.9], front: [-90, 0], side: [0, 0] }[v];
     this.cam.th = V[0] * d; this.cam.ph = V[1] * d; this.cam.ortho = v !== 'iso';
-    this.fit(); this.draw();
+    this.fit();
+    // long pipes run under the summary panel: nudge the model right and down
+    if (this.kind === 'pipe' && v === 'iso' && this.c.clientWidth > 700) { this.cam.r *= 1.1; this.pan(this.c.clientWidth * 0.06, this.c.clientHeight * 0.06); }
+    this.draw();
   }
   eye() { const c = this.cam; return [c.tgt[0] + c.r * Math.cos(c.ph) * Math.cos(c.th), c.tgt[1] + c.r * Math.cos(c.ph) * Math.sin(c.th), c.tgt[2] + c.r * Math.sin(c.ph)]; }
   draw() {
@@ -789,7 +918,8 @@ class Viewer {
     const right = nrm(crs([0, 0, 1], vd));
     gl.uniform3fv(this.loc.uL, nrm([vd[0] + 0.45 * right[0], vd[1] + 0.45 * right[1], vd[2] + 0.6]));
     gl.uniform3fv(this.loc.uCut, [0.95, 0.72, 0.02]);
-    const cn = [Math.cos(cam.th), Math.sin(cam.th), 0];
+    // pipes are cut on their axis (Y = 0) so the cutaway shows the joint profiles
+    const cn = this.kind === 'pipe' ? [0, Math.sin(cam.th) < 0 ? -1 : 1, 0] : [Math.cos(cam.th), Math.sin(cam.th), 0];
     const cc = [(this.lo[0] + this.hi[0]) / 2, (this.lo[1] + this.hi[1]) / 2, 0];
     gl.uniform4fv(this.loc.uClip, [cn[0], cn[1], 0, dt(cn, cc)]);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);

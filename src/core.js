@@ -984,6 +984,187 @@
     }
   }
 
+
+  // ------------------------------------------------ reinforced concrete pipes (Humes)
+  // Humes Concrete Pipe Reference Manual: Table 3.1 (FJ), 4.2 (RRJ belled socket), 4.3 (RRJ in-wall).
+  // DN: [[OD, [ID,kg] x classes 2,3,4,6,8,10 (0 = not supplied), A, G, H (belled socket)], ...] one entry per profile
+  const RCP = {
+    fj: { 300:[[362,[300,205,300,205,300,210,290,235,280,260,268,295]]], 375:[[445,[375,280,375,285,375,290,363,330,355,360,343,395]]], 450:[[534,[450,400,450,405,450,415,444,445,438,465,418,545]]], 525:[[616,[534,465,518,545,502,625,502,625,502,630,486,705]]], 600:[[698,[610,565,600,625,586,705,586,710,570,800,554,885]]], 675:[[781,[685,690,679,735,661,850,661,860,637,1005,615,1135]]], 750:[[864,[762,815,756,865,730,1045,730,1055,714,1170,682,1385]]], 825:[[946,[838,945,832,1000,806,1205,806,1215,782,1400,754,1605]]], 900:[[1029,[915,1090,903,1200,883,1370,883,1390,851,1655,795,2085]]], 1050:[[1194,[1066,1420,1054,1550,1026,1830,1026,1855,966,2430,926,2775]]], 1200:[[1359,[1219,1775,1207,1925,1179,2245,1171,2355,1109,3045,1059,3580]]], 1350:[[1524,[1372,2165,1360,2340,1332,2700,1292,3230,1242,3830,1202,4335]]], 1500:[[1676,[1524,2405,1504,2710,1468,3245,1424,3860,1374,4590,1324,5230]]], 1650:[[1842,[1676,2885,1656,3220,1620,3820,1576,4495,1516,5450,1476,6065]]], 1800:[[2006,[1828,3375,1808,3745,1772,4400,1718,5295,1668,6200,1628,6855]]], 1950:[[2198,[1994,4200,1982,4515,1944,5225,1904,5980,1834,7340,1794,8040]]], 2100:[[2388,[2160,5215,2136,5655,2110,6205,2050,7535,1990,8715,1960,9335]]], 2250:[[2530,[2250,8140,0,0,0,0,0,0,0,0,0,0]],[2550,[0,0,2250,8775,2250,9165,0,0,0,0,0,0]],[2718,[0,0,0,0,0,0,2250,14195,0,0,0,0]],[2742,[0,0,0,0,0,0,0,0,2250,15050,0,0]],[2850,[0,0,0,0,0,0,0,0,0,0,2250,18640]]], 2400:[[2718,[2438,8795,0,0,0,0,0,0,0,0,0,0]],[2742,[0,0,2438,9640,0,0,0,0,0,0,0,0]],[2768,[0,0,0,0,2438,10850,0,0,0,0,0,0]],[3060,[0,0,0,0,0,0,2438,20620,2438,20715,2438,20855]]], 2700:[[3030,[2700,11460,2700,11585,0,0,0,0,0,0,0,0]],[3060,[0,0,0,0,2700,13115,0,0,0,0,0,0]],[3410,[0,0,0,0,0,0,2700,21250,2700,21340,2700,21490]]], 3000:[[3410,[3060,13750,0,0,0,0,0,0,0,0,0,0]],[3460,[0,0,3060,15835,3060,16510,0,0,0,0,0,0]],[4010,[0,0,0,0,0,0,3060,32700,3060,32800,3060,32950]]], 3300:[[3900,[3300,21110,3300,21240,3300,21350,0,0,0,0,0,0]]], 3600:[[4240,[3600,24535,3600,24700,3600,24820,0,0,0,0,0,0]]] },
+    bs: { 300:[[362,[300,220,300,220,300,240,288,250,280,280,268,310],451,76,89],[381,[304,280,304,280,304,280,304,285,298,305,284,340],470,114,114],[400,[300,370,300,375,300,375,300,375,300,380,300,380],508,114,114]], 375:[[445,[375,305,375,310,375,315,355,345,351,395,343,420],540,80,95],[457,[381,340,381,345,381,345,375,370,361,425,357,430],546,114,114],[496,[380,545,380,545,380,545,380,545,380,545,380,550],622,121,133]], 450:[[534,[450,435,450,440,450,450,438,480,438,500,418,580],622,114,114],[560,[450,605,450,610,450,615,450,615,450,615,444,640],694,147,116],[597,[457,800,457,805,457,805,457,805,457,810,457,810],749,133,190]], 525:[[616,[534,515,518,595,518,675,502,680,502,685,486,755],711,133,133],[636,[534,650,534,650,534,655,534,655,524,715,510,785],762,133,133],[666,[530,880,530,880,530,880,530,890,530,895,530,895],822,140,133]], 600:[[698,[610,625,598,685,598,765,586,770,570,860,554,945],797,133,133],[724,[610,815,610,820,610,820,610,830,600,895,578,1015],851,133,133],[762,[610,1130,610,1135,610,1135,610,1140,610,1145,610,1150],932,143,152]], 675:[[781,[685,760,673,805,673,920,653,930,645,1030,615,1205],886,133,133],[784,[680,845,680,855,680,860,670,930,648,1070,616,1255],915,176,133],[820,[680,1175,680,1180,680,1185,680,1190,680,1200,656,1350],988,196,146]], 750:[[864,[760,940,744,985,744,1170,728,1125,712,1290,680,1500],997,143,152],[860,[750,955,750,1000,750,1010,734,1125,710,1295,680,1485],996,196,118],[890,[762,1145,762,1150,762,1160,762,1170,738,1340,706,1560],1033,143,152],[914,[762,1380,762,1385,762,1390,762,1395,762,1405,762,1630],1084,143,152]], 825:[[946,[838,1050,818,1105,818,1305,798,1320,782,1500,748,1745],1064,146,146],[950,[830,1200,830,1210,830,1215,814,1350,782,1590,750,1825],1098,196,128],[978,[838,1410,838,1420,838,1425,838,1445,814,1635,785,1875],1149,171,149]], 900:[[1042,[910,1415,910,1425,910,1535,878,1555,862,1850,800,2335],1197,152,152],[1040,[900,1425,900,1435,900,1445,884,1595,852,1855,790,2335],1190,215,138],[1093,[915,2030,915,2035,915,2040,915,2055,915,2075,851,2600],1302,178,259]], 1050:[[1220,[1070,1895,1070,1910,1058,2115,1022,2250,990,2725,950,3075],1391,171,149],[1190,[1050,1790,1050,1800,1050,1820,1018,2140,960,2695,920,3035],1364,215,151],[1244,[1066,2335,1066,2345,1066,2355,1066,2380,1010,2930,966,3340],1454,178,259]], 1200:[[1372,[1220,2175,1220,2195,1200,2555,1156,2695,1120,3360,1070,3905],1543,171,149],[1350,[1200,2190,1200,2210,1194,2300,1160,2685,1090,3435,1040,3970],1540,215,165],[1420,[1200,3275,1200,3290,1200,3300,1200,3325,1160,3775,1110,4345],1670,210,215]], 1350:[[1524,[1370,2460,1370,2610,1330,2995,1294,3400,1240,4115,1200,4630],1695,171,149],[1514,[1350,2690,1350,2715,1344,2810,1268,3555,1230,4210,1190,4720],1710,230,170]], 1500:[[1714,[1524,3550,1524,3575,1504,3905,1460,4515,1404,5335,1354,5990],1937,194,292]], 1650:[[1866,[1676,3890,1676,3925,1636,4470,1596,5065,1546,6045,1486,6915],2089,194,292]], 1800:[[2032,[1828,4450,1828,4495,1788,5085,1744,5900,1668,7285,1608,8220],2267,194,203]] },
+    iw: { 1200:[[1500,[1280,2985,1280,3005,1280,3025,1260,3285,1240,3545,1200,4015]]], 1950:[[2220,[1950,5515,1950,5540,1950,5580,1894,6715,1830,7850,1780,8760]]], 2100:[[2388,[2100,6340,2100,6370,2100,6415,2068,7265,2000,8585,1920,10055]]], 2250:[[2550,[2250,8795,2250,8880,0,0,2250,12120,0,0,0,0]],[2650,[0,0,0,0,2250,11925,0,0,0,0,0,0]],[2742,[0,0,0,0,0,0,0,0,2250,15050,0,0]],[2850,[0,0,0,0,0,0,0,0,0,0,2250,18640]]], 2400:[[2742,[2438,9575,2438,9660,0,0,0,0,0,0,0,0]],[2768,[0,0,0,0,2438,10895,0,0,0,0,0,0]],[3060,[0,0,0,0,0,0,2438,20620,2438,20715,2438,20855]]], 2700:[[3030,[2700,11505,2700,11590,0,0,0,0,0,0,0,0]],[3060,[0,0,0,0,2700,13175,0,0,0,0,0,0]],[3410,[0,0,0,0,0,0,2700,21250,2700,21340,2700,21490]]], 3000:[[3410,[3060,13795,3060,15875,0,0,0,0,0,0,0,0]],[3460,[0,0,0,0,3060,16585,0,0,0,0,0,0]],[4010,[0,0,0,0,0,0,3060,32700,3060,32800,3060,32950]]], 3300:[[3900,[3300,21110,3300,21240,3300,21350,0,0,0,0,0,0]]], 3600:[[4130,[3600,20165,3600,20220,3600,20320,0,0,0,0,0,0]]] },
+  };
+  const RCP_CLASSES = [2, 3, 4, 6, 8, 10];
+  const RCP_RESTRICTED = { fj: [2250, 2400, 2700, 3000], bs: [], iw: [] };
+  const RCP_IW_244 = [1200, 1950, 2100, 3300, 3600];
+  // Table 2.1 test loads kN/m: crack, ultimate for classes 2,3,4,6,8,10 (0 = n/a)
+  const RCP_TEST = { 300:[15,23,23,34,30,45,45,56,60,75,75,94], 375:[17,26,26,39,34,51,51,64,68,85,85,106], 450:[20,30,30,45,40,60,60,75,80,100,100,125], 525:[23,35,35,52,46,69,69,86,92,115,115,144], 600:[26,39,39,59,52,78,78,98,104,130,130,163], 675:[29,44,44,66,58,87,87,109,116,145,145,182], 750:[32,48,48,72,64,96,96,120,128,160,160,200], 825:[35,52,52,78,69,104,104,130,138,173,173,217], 900:[37,56,56,84,74,111,111,139,148,185,185,231], 1050:[42,63,63,95,84,126,126,158,168,210,210,263], 1200:[46,69,69,104,92,138,138,173,184,230,230,288], 1350:[50,75,75,113,100,150,150,188,200,250,250,313], 1500:[54,81,81,122,108,162,162,203,216,270,270,338], 1650:[58,87,87,131,116,174,174,218,232,290,290,363], 1800:[62,93,93,139,124,186,186,233,248,310,310,388], 1950:[66,99,99,149,132,198,198,248,264,330,330,413], 2100:[70,105,105,158,140,210,210,263,280,350,350,438], 2250:[74,111,111,167,148,222,222,278,296,370,370,463], 2400:[78,117,117,176,156,234,234,293,312,390,390,488], 2700:[86,129,129,194,172,258,258,323,344,430,430,538], 3000:[94,141,141,212,188,282,282,353,376,470,470,588], 3300:[102,153,153,230,204,306,0,0,0,0,0,0], 3600:[110,165,165,248,220,330,0,0,0,0,0,0] };
+  // Table 4.1 RRJ drainage max joint deflection: [CL deviation per pipe mm, angle deg, min CL radius m]
+  const RCP_DEFL = { 300:[81,1.9,70], 375:[81,1.9,70], 450:[55,1.3,105], 525:[43,1.0,135], 600:[38,0.9,155], 675:[34,0.8,170], 750:[26,0.6,230], 825:[21,0.5,275], 900:[34,0.8,170], 1050:[26,0.6,230], 1200:[21,0.5,275], 1350:[21,0.5,275], 1500:[26,0.6,230], 1650:[21,0.5,275], 1800:[68,1.6,85], 1950:[26,0.6,230], 2100:[34,0.8,170] };
+  // Table 9.2a laying gaps [nominal, max] mm; Table 9.3 indicative jointing load kg
+  const RCP_GAP = { 300:[3,10], 375:[5,12], 450:[5,12], 525:[5,12], 600:[5,12], 675:[5,12], 750:[8,12], 825:[8,10], 900:[8,15], 1050:[10,15], 1200:[10,20], 1350:[10,15], 1500:[10,18], 1650:[10,18], 1800:[10,55], 1950:[10,25], 2100:[10,33], 2250:[10,36], 2400:[10,37], 2700:[15,44], 3000:[15,48] };
+  const RCP_JLOAD = { 300: '110-140', 375: '150-170', 450: '180-250', 525: '250-290', 600: '300-380', 675: '320-400', 750: '420-470', 825: '500-590', 900: '570-660', 1050: '700-770', 1200: '810-850', 1350: '900-980', 1500: '1000-1200', 1650: '1200-1350', 1800: '1600-1700', 1950: '1600-1800', 2100: '1700-1850' };
+  const PIPE_TYPES = {
+    fj: { label: 'Flush joint (FJ)', short: 'FJ', table: '3.1', len: 2440 },
+    bs: { label: 'RRJ belled socket', short: 'RRJ', table: '4.2', len: 2440 },
+    iw: { label: 'RRJ in-wall (skid)', short: 'RRJ-IW', table: '4.3', len: 3000 },
+  };
+  const ci = (cls) => RCP_CLASSES.indexOf(+cls);
+  const hasCls = (p, cls) => ci(cls) >= 0 && p[1][2 * ci(cls)] > 0;
+  function pipeClasses(type) {
+    const T = RCP[type] || {};
+    return RCP_CLASSES.filter((c) => Object.values(T).some((ps) => ps.some((p) => hasCls(p, c))));
+  }
+  function pipeSizes(type, cls) {
+    const T = RCP[type] || {};
+    return Object.keys(T).map(Number).filter((dn) => T[dn].some((p) => hasCls(p, cls))).sort((a, b) => a - b);
+  }
+  // profiles of one DN that are made in this class: [{i (index in the table row), od, A, G, H}]
+  function pipeProfiles(type, cls, dn) {
+    const ps = (RCP[type] || {})[dn] || [];
+    return ps.map((p, i) => ({ i, od: p[0], A: p[2], G: p[3], H: p[4] })).filter((q) => hasCls(ps[q.i], cls));
+  }
+  // Q: {type, cls, dn, prof}. Falls back to the first profile made in that class.
+  function pipeSpec(Q) {
+    const type = PIPE_TYPES[Q.type] ? Q.type : 'bs';
+    const cls = +Q.cls, dn = +Q.dn;
+    const profs = pipeProfiles(type, cls, dn);
+    if (!profs.length) throw new Error(`DN${dn} class ${cls} is not in Humes Table ${PIPE_TYPES[type].table}.`);
+    const pr = profs.find((q) => q.i === +Q.prof) || profs[0];
+    const row = RCP[type][dn][pr.i], k = ci(cls);
+    const id = row[1][2 * k], kg = row[1][2 * k + 1], od = row[0];
+    const tl = RCP_TEST[dn] || null;
+    const len = type === 'iw' && !RCP_IW_244.includes(dn) ? 3000 : 2440;
+    const notes = [];
+    if (RCP_RESTRICTED[type].includes(dn)) notes.push(`DN${dn}: restricted availability – check with Humes (Table ${PIPE_TYPES[type].table}).`);
+    if (type === 'bs' && dn === 375 && pr.i === 2 && cls === 6) notes.push('Table 4.2 prints ID 308 for this pipe – read as 380 (same mass as the other classes).');
+    if (type === 'bs' && dn === 675 && pr.i === 2 && cls === 4) notes.push('Table 4.2 prints ID 6,800 for this pipe – read as 680.');
+    if (type === 'iw' && dn >= 2400 && dn <= 3000 && cls >= 6) notes.push('These class 6–10 masses equal the 2.44 m flush joint pipes – confirm the length with Humes.');
+    if (type === 'iw' && dn >= 2250 && dn <= 3000) notes.push('DN2250 and over: OD varies with class (one table row per OD).');
+    return {
+      type, cls, dn, prof: pr.i, nprof: profs.length, profIndex: profs.indexOf(pr), id, od, kg, t: (od - id) / 2,
+      A: pr.A || null, G: pr.G || null, H: pr.H || null, len, table: PIPE_TYPES[type].table, label: PIPE_TYPES[type].label, short: PIPE_TYPES[type].short,
+      test: tl ? [tl[2 * k], tl[2 * k + 1]] : null, defl: type !== 'fj' ? RCP_DEFL[dn] || null : null,
+      gap: type !== 'fj' ? RCP_GAP[dn] || null : null, jload: type !== 'fj' ? RCP_JLOAD[dn] || null : null,
+      restricted: RCP_RESTRICTED[type].includes(dn), notes,
+    };
+  }
+
+  // Half-section profiles [x, r] (closed, r > 0) in pipe coordinates: x along the axis (downstream),
+  // x = 0 at the socket shoulder (RRJ) or the upstream joint line (FJ), r from the axis.
+  // Socket upstream, spigot downstream. Barrel ID / OD and A, G, H are table values; the joint details
+  // are proportioned on the wall thickness t from the manual's profile figures (indicative).
+  function pipeSections(sp, Le) {
+    const ri = sp.id / 2, ro = sp.od / 2, t = sp.t;
+    const out = { body: null, ring: null, band: null, x0: 0, x1: 0, joint: 0 };
+    const ringSec = (xa, xb, rb, rt) => ({ x: (xa + xb) / 2, r: (rb + rt) / 2, w: xb - xa, d: rt - rb });
+    if (sp.type === 'fj') {
+      // Fig 3.0: upstream end – outer lip with a sloped underside; downstream end – inner nose
+      const nose = 0.47 * t;
+      out.body = [[0, ro], [0, ri + 0.60 * t], [0.69 * t, ri + 0.26 * t], [0.58 * t, ri], [Le + nose, ri], [Le + nose, ri + 0.32 * t],
+        [Le, ri + 0.56 * t], [Le, ro]];
+      out.x0 = 0; out.x1 = Le + nose; out.joint = Le;
+      // external band, shown in its installed position centred over the downstream joint
+      const w = Math.max(150, Math.round((1.9 * t) / 10) * 10), bt = Math.max(5, Math.round(0.03 * t));
+      out.bandSec = { x0: Le - w / 2, x1: Le + w / 2, r0: ro, r1: ro + bt, w, bt };
+    } else if (sp.type === 'bs') {
+      // Fig 4.1 / 4.4: bell OD A over the straight length G (= socket depth to the shoulder), taper H to the barrel
+      const G = sp.G, H = sp.H, A2 = sp.A / 2;
+      const c = 0.04 * t + 1, Rb = ro + c, Rs2 = ro - 0.15 * t, Rr = ro - 0.18 * t, Rn = ro - 0.25 * t, ch = 0.12 * t;
+      if (!(A2 - Rb > 5)) throw new Error('Socket OD A is too small for this pipe OD.');
+      out.body = [[-G, A2], [0, A2], [H, ro], [Le - 0.62 * G, ro], [Le - 0.62 * G, Rr], [Le - 0.35 * G, Rr], [Le - 0.30 * G, Rn], [Le, Rn], [Le, ri],
+        [0, ri], [0, Rs2], [-0.25 * G, Rs2], [-0.45 * G, Rb], [-G + ch, Rb], [-G, Rb + ch]];
+      out.x0 = -G; out.x1 = Le; out.joint = Le;
+      const d = Rb - Rr;     // ring fills the gap between the spigot seat and the socket bore, against the spigot step
+      out.ringSec = ringSec(Le - 0.62 * G, Le - 0.62 * G + Math.min(d, 0.15 * G), Rr, Rr + d);
+      out.socket = { depth: G, bore: 2 * Rb };
+    } else {
+      // Fig 4.2 / 4.5: constant OD; socket recessed into the inside of the wall, spigot stepped down on the outside
+      const Ds = Math.max(100, Math.round(t)), h = (f) => ri + f * t;
+      out.body = [[-Ds, ro], [Le - Ds, ro], [Le - Ds, h(0.52)], [Le - 0.88 * Ds, h(0.46)], [Le - 0.55 * Ds, h(0.46)], [Le - 0.55 * Ds, h(0.36)],
+        [Le - 0.04 * Ds, h(0.36)], [Le, h(0.32)], [Le, ri], [0, ri], [0, h(0.40)], [-0.08 * Ds, h(0.40)], [-0.15 * Ds, h(0.50)], [-0.85 * Ds, h(0.50)], [-Ds, h(0.56)]];
+      out.x0 = -Ds; out.x1 = Le; out.joint = Le;
+      const d = 0.14 * t;
+      out.ringSec = ringSec(Le - 0.55 * Ds, Le - 0.55 * Ds + d, h(0.36), h(0.50));
+      out.socket = { depth: Ds, bore: 2 * h(0.50) };
+    }
+    return out;
+  }
+
+  // Revolve a closed [x, r] polygon about the X axis (axis at height zAxis) into planar facets: N-gon
+  // sections circumscribing each radius with a flat at the bottom, so inverts and undersides are exact.
+  // Then tilt the whole thing about Y through the origin by the grade (falling towards +X).
+  function revolve(B, prof, N, zAxis, ca, sa) {
+    const kf = 1 / Math.cos(Math.PI / N), n = prof.length;
+    const verts = [];
+    for (const [x, r] of prof) for (let k = 0; k < N; k++) {
+      const a = -Math.PI / 2 + Math.PI / N + (2 * Math.PI * k) / N;
+      const y = kf * r * Math.cos(a), z = zAxis + kf * r * Math.sin(a);
+      verts.push([x * ca + z * sa, y, -x * sa + z * ca]);
+    }
+    const id = (i, k) => i * N + (k % N);
+    let faces = [];
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; for (let k = 0; k < N; k++) faces.push([id(i, k), id(j, k), id(j, k + 1), id(i, k + 1)]); }
+    // orient outward (signed volume)
+    let vol = 0;
+    for (const f of faces) for (let q = 1; q + 1 < f.length; q++) vol += dot(verts[f[0]], cross(verts[f[q]], verts[f[q + 1]]));
+    if (vol < 0) faces = faces.map((f) => f.slice().reverse());
+    return { prim: B.poly(verts, faces), verts };
+  }
+  // closed polygon for a ring of rectangular-ish section with rounded ends (12-gon, flats top and bottom)
+  function ringPoly(s) {
+    const M = 12, R = (s.d / 2) / Math.cos(Math.PI / M), out = [];
+    for (let k = 0; k < M; k++) { const a = -Math.PI / 2 + Math.PI / M + (2 * Math.PI * k) / M; out.push([s.x + (s.w / s.d) * R * Math.cos(a), s.r + R * Math.sin(a)]); }
+    return out;
+  }
+
+  // Q: {type, cls, dn, prof, len (effective length, null = table), ring, band, grade (%), seg}
+  // Origin: internal invert at the socket shoulder (RRJ) or the upstream joint line (FJ).
+  // +X downstream along the pipe, +Y left, +Z up.
+  function buildPipe(Q, wasm) {
+    const B = new Builder();
+    const live = [];
+    const T = (m) => { live.push(m); return m; };
+    try {
+      const sp = pipeSpec(Q);
+      const N = Math.max(16, (Q.seg | 0) || 64);
+      const Le = +Q.len > 0 ? +Q.len : sp.len;
+      if (Le < 4 * sp.t + 200) throw new Error('Pipe length is too short for the joint.');
+      const g = (+Q.grade || 0) / 100, al = Math.atan(g), ca = Math.cos(al), sa = Math.sin(al);
+      const S = pipeSections(sp, Le);
+      const zA = sp.id / 2;
+      const solid = (prof) => {
+        const { prim, verts } = revolve(B, prof, N, zA, ca, sa);
+        const m = T(toManifold(wasm, prim));
+        if (m.isEmpty() || (m.status && m.status() !== 'NoError' && m.status() !== 0)) throw new Error('The pipe solid could not be built – nudge a dimension.');
+        return processManifold(m, B.planes, verts);
+      };
+      const structure = solid(S.body);
+      structure.genus = 1;
+      const stubs = [];
+      const warnings = [...sp.notes];
+      if (Q.ring && S.ringSec) { const r = solid(ringPoly(S.ringSec)); r.name = 'Rubber ring'; stubs.push(r); }
+      if (Q.band && S.bandSec) {
+        const b = S.bandSec;
+        const e = solid([[b.x0, b.r0], [b.x1, b.r0], [b.x1, b.r1], [b.x0, b.r1]]); e.name = 'External band'; stubs.push(e);
+      }
+      // table mass is per nominal length: compare pro rata
+      const calc = (structure.volume / 1e9) * 2600, kgL = sp.kg * (Le / sp.len);
+      if (sp.kg && Math.abs(calc - kgL) / kgL > 0.2) warnings.push(`Table mass ${sp.kg} kg${Le !== sp.len ? ` (${Math.round(kgL)} kg pro rata)` : ''} differs from the modelled ${Math.round(calc)} kg at 2.6 t/m³ – the table length or ID may differ.`);
+      const P = (x, z) => [x * ca + z * sa, 0, -x * sa + z * ca];
+      const gap = sp.gap ? sp.gap[0] : 0;
+      const inverts = [
+        { name: sp.type === 'fj' ? 'Invert, upstream joint' : 'Invert at socket', label: 'INVERT US', pos: P(0, 0) },
+        { name: sp.type === 'fj' ? 'Invert, downstream joint' : 'Invert at spigot end', label: 'INVERT DS', pos: P(Le, 0) },
+        { name: 'Obvert at socket', label: 'OBVERT US', pos: P(0, sp.id) },
+        { name: 'Next pipe insertion', label: 'NEXT PIPE', pos: P(Le + gap, 0) },
+      ];
+      return { kind: 'pipe', structure, lintel: null, frame: null, grate: null, kerbs: [], stubs, inverts, warnings, originZ: 0,
+        spec: Object.assign({}, sp, { Le, overall: S.x1 - S.x0, x0: S.x0, x1: S.x1, grade: g, socket: S.socket || null, band: S.bandSec || null, ring: S.ringSec || null, gapNom: gap, N }) };
+    } finally {
+      for (const m of live) { try { m.delete(); } catch (e) { /* ignore */ } }
+    }
+  }
+
   // --------------------------------------- mesh -> exact planar polygons
   // exact: optional double-precision vertex list of a mesh that went into manifold
   // without booleans; float32 positions are mapped back onto it.
@@ -1333,7 +1514,7 @@
       rec[v.idx] = `vertex $-1 -1 $-1 $${v.edge} $${v.pt} #`;
       rec[v.pt] = `point $-1 -1 $-1 ${fmt(p[0])} ${fmt(p[1])} ${fmt(p[2])} #`;
     }
-    const prod = 'Mosh Pit v1.2 ACIS Builder';
+    const prod = 'Mosh Pit v1.3 ACIS Builder';
     const lines = ['700 0 1 0', `@${prod.length} ${prod} @12 ACIS 32.0 NT @24 ${satDate(new Date())}`, '1 9.9999999999999995e-007 1e-010'];
     for (const r of rec) lines.push(r);
     lines.push('End-of-ACIS-data');
@@ -1638,5 +1819,5 @@
     return t.replace(/\r?\n/g, '\r\n');
   }
 
-  return { defaults, buildModel, buildHeadwall, planLines, headwallSpec, HW_SERIES, buildDXF, toSAT, encodeSATLine, RCP_OD, KERBS, LINTEL, DS062, solidList, processManifold, Builder, toManifold, ngon };
+  return { defaults, buildModel, buildHeadwall, buildPipe, pipeSpec, pipeClasses, pipeSizes, pipeProfiles, pipeSections, PIPE_TYPES, RCP, planLines, headwallSpec, HW_SERIES, buildDXF, toSAT, encodeSATLine, RCP_OD, KERBS, LINTEL, DS062, solidList, processManifold, Builder, toManifold, ngon };
 });
