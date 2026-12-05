@@ -1,4 +1,4 @@
-# Mosh Pit v1.3
+# Mosh Pit v1.4
 
 **IPWEA stormwater pits and manholes, Civilmart headwalls and Humes concrete pipes, as ACIS 3D solids, straight into CAD.**
 
@@ -9,6 +9,15 @@ DXF** (R2010) for AutoCAD, Civil 3D and BricsCAD.
 **Live tool:** open `index.html` (on GitHub Pages it is the page at this folder's URL).
 Everything runs in the browser: nothing is uploaded anywhere, it works offline once
 loaded, and your last settings are remembered in the browser.
+
+## Look and layout
+
+Mosh Pit shares Groundwork's workspace so the two read as one suite: the same dark palette,
+terracotta accent and narrow type, a menu bar (File, View, Help), a top bar with the brand mark
+and a product switch (pits & manholes, headwalls, pipes) plus Export, a rail of step shortcuts,
+numbered steps in the side panel (one open at a time, with Back and Next), the 3D view in the
+middle with a zoom box, view tools and the summary on the right, and a status bar. On a phone
+the model has the screen and the steps open in a drawer from the menu button.
 
 ## What it builds
 

@@ -202,15 +202,116 @@ function sel(label, root, path, options, o = {}) {
   return h('div', { class: 'f' + (o.wide ? ' wide' : '') }, h('label', {}, label), s);
 }
 const chips = (items) => h('div', { class: 'chips' }, items.map(([lab, on, fn]) => h('button', { type: 'button', class: on ? 'on' : '', onclick: fn }, lab)));
-const sec = (title, n, ...kids) => h('section', {}, h('h2', {}, h('span', { class: 'n' }, n), title), ...kids);
-
+// ------------------------------------------------------------ workspace (Groundwork-style steps, rail and menus)
+const KIND_LABEL = { pit: 'Pits & manholes', headwall: 'Headwalls', pipe: 'Pipes' };
+const INTRO = {
+  pit: 'Work down these steps to set up the pit or manhole, its pipes and where it sits. Download the DXF from Export at the top whenever it looks right.',
+  headwall: 'Pick the Civilmart headwall, then the pipe and where it sits. Download the DXF from Export at the top.',
+  pipe: 'Pick the joint type, then the load class and the size, then the length, grade and placement. Download the DXF from Export at the top.',
+};
+const OPEN = { pit: 'Structure', headwall: 'Headwall', pipe: 'Pipe' };   // the open step of each product, by title ('' = all closed)
+let PANE = 'steps', SECS = [];
+const LASTSECS = {};   // the steps of each product, for the rail while the About pane is showing
+const ic = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.7'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.innerHTML = d; return s; };
+const ICONS = {
+  Structure: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
+  Chamber: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13"/>',
+  Top: '<path d="M2.5 9.5h19v3h-19z"/><path d="M5 12.5v8M19 12.5v8"/><rect x="9" y="5.5" width="6" height="4"/>',
+  'Grate & frame': '<rect x="3.5" y="5" width="17" height="14" rx="1"/><path d="M7.5 5v14M10.5 5v14M13.5 5v14M16.5 5v14"/>',
+  'Kerb & channel': '<path d="M2.5 18.5h7.5l3.5-2.5h3.5V9.5h4.5"/><path d="M2.5 21h19"/><path d="M10 18.5V21M17 16v5" stroke-dasharray="1.6 1.4"/>',
+  'Kerb inlet': '<path d="M2.5 19.5h19"/><path d="M5 19.5V9h14v10.5"/><path d="M3 9h18M8 13.5h8"/>',
+  Pipes: '<ellipse cx="6" cy="12" rx="2.5" ry="5"/><path d="M6 7h12M6 17h12"/><ellipse cx="18" cy="12" rx="2.5" ry="5"/>',
+  Pipe: '<ellipse cx="6" cy="12" rx="2.5" ry="5"/><path d="M6 7h12M6 17h12"/><ellipse cx="18" cy="12" rx="2.5" ry="5"/>',
+  Headwall: '<path d="M2.5 19.5h19"/><path d="M6 19.5V6h12v13.5"/><circle cx="12" cy="14" r="3"/><path d="M6 6 2.5 9.5v10M18 6l3.5 3.5v10"/>',
+  'Joint & length': '<path d="M2.5 8h9v8h-9"/><path d="M21.5 6h-7.5v12h7.5"/><path d="M11.5 10h4M11.5 14h4"/>',
+  'Placement & export': '<path d="M4 14v5a1 1 0 001 1h14a1 1 0 001-1v-5"/><path d="M12 14V3M7.5 7.5L12 3l4.5 4.5"/>',
+  about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+};
+const SHORT = { 'Placement & export': 'Export', 'Joint & length': 'Joint', 'Kerb inlet': 'Kerb inlet' };
+const chev = () => ic('<path d="M6 9l6 6 6-6"/>');
+// steps are numbered in the order they appear; each is known by its title
+const sec = (title, _n, ...kids) => {
+  const i = SECS.length;
+  SECS.push({ key: title, title });
+  const open = OPEN[S.K] === title || !!window.__pitAll;   // __pitAll: every step open (used by the automated tests)
+  const card = h('section', { class: 'stCard' + (open ? ' on' : ''), 'data-i': String(i) },
+    h('h2', {}, h('button', { type: 'button', class: 'stHd', 'aria-expanded': open ? 'true' : 'false',
+      onclick: () => { OPEN[S.K] = open ? '' : title; render(); if (!open) scrollStep(title); } },
+    h('span', { class: 'stN' }, String(i + 1)), h('span', { class: 'stT' }, title), chev())));
+  if (open) card.append(h('div', { class: 'stBd' }, ...kids));
+  return card;
+};
+function scrollStep(key) {
+  requestAnimationFrame(() => { const i = SECS.findIndex((s) => s.key === key); const c = i >= 0 && panel.querySelector(`.stCard[data-i="${i}"]`); if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+}
+const phone = () => window.matchMedia('(max-width: 760px)').matches;
+function showPanel() { document.body.classList.remove('wsNoPanel', 'wsNoLeft', 'wsClean'); if (phone()) document.body.classList.add('drawer'); syncToggles(); }
+function openStep(key) { PANE = 'steps'; OPEN[S.K] = key; showPanel(); render(); scrollStep(key); }
+function setKind(k) {
+  if (k === S.K) return;
+  S.K = k; PANE = 'steps';
+  if (S.E.blockAuto) S.E.block = '';
+  if (viewer) viewer.fitted = false;
+  changed(true);
+}
 function render() {
+  panel.innerHTML = ''; SECS = [];
+  document.querySelectorAll('#wsMode .wsModeB').forEach((b) => { const on = b.dataset.k === S.K; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  document.getElementById('wsPanelT').textContent = PANE === 'about' ? 'About Mosh Pit' : KIND_LABEL[S.K];
+  const us = document.getElementById('unitSel'); if (us) us.value = S.E.units;
+  if (PANE === 'about') { renderAbout(); SECS = LASTSECS[S.K] || []; }
+  else {
+    panel.append(h('p', { class: 'stIntro' }, INTRO[S.K]));
+    renderSteps();
+    LASTSECS[S.K] = SECS.slice();
+    // Back / Next under the open step, like Groundwork's steps
+    const i = SECS.findIndex((s) => s.key === OPEN[S.K]);
+    const card = i >= 0 ? panel.querySelector(`.stCard[data-i="${i}"] .stBd`) : null;
+    if (card) card.append(h('div', { class: 'stNav' },
+      h('button', { type: 'button', class: 'btn', disabled: i === 0, onclick: () => openStep(SECS[i - 1].key) }, '‹ Back'),
+      i < SECS.length - 1 ? h('button', { type: 'button', class: 'btn primary', onclick: () => openStep(SECS[i + 1].key) }, 'Next ›') : null));
+  }
+  buildRail();
+}
+function buildRail() {
+  const rail = document.getElementById('wsRail');
+  if (!rail) return;
+  rail.innerHTML = '';
+  const closed = document.body.classList.contains('wsNoPanel');
+  const btn = (icon, label, title, on, fn) => h('button', { type: 'button', class: 'ib' + (on ? ' on' : ''), title, 'aria-label': title, onclick: fn }, ic(icon), h('span', { class: 'rl' }, label));
+  SECS.forEach((s, i) => rail.append(btn(ICONS[s.title] || ICONS.Structure, SHORT[s.title] || s.title, `${i + 1}. ${s.title}`, !closed && PANE === 'steps' && OPEN[S.K] === s.key, () => openStep(s.key))));
+  rail.append(h('span', { class: 'wsRsep' }), h('span', { class: 'wsRsp' }));
+  rail.append(btn(ICONS.about, 'About', 'About Mosh Pit', !closed && PANE === 'about', () => { PANE = 'about'; showPanel(); render(); }));
+}
+function renderAbout() {
+  const P = (t) => h('p', {}, t);
+  panel.append(h('div', { class: 'about' },
+    h('div', { class: 'abHd' }, document.querySelector('#wsBrand .gwMark').cloneNode(true), h('div', {}, h('b', {}, 'MOSH', h('i', {}, 'PIT')), h('div', { style: 'color:var(--t2);font-size:13px' }, 'Version 1.4 · a companion to Groundwork'))),
+    P('Mosh Pit builds stormwater pits, headwalls and concrete pipes as ACIS 3D solids in a DXF (R2010) for AutoCAD, Civil 3D and BricsCAD. Everything runs in your browser: nothing is uploaded, it works offline once loaded, and your last settings are remembered on this device.'),
+    h('h3', {}, 'What it builds'),
+    h('ul', {}, h('li', {}, 'Pits & manholes: IPWEA Queensland kerb inlet, field inlet and anti-ponding gullies, access chambers (circular and rectangular), chambers under gullies, kerb & channel transitions, pipe holes and stubs.'),
+      h('li', {}, 'Headwalls: Civilmart Q-Seal and pipe headwalls (catalogue pp.30–31), with an optional pipe stub.'),
+      h('li', {}, 'Pipes: Humes steel reinforced concrete pipes, flush joint and rubber ring joint (belled socket and in-wall), by load class and size.')),
+    h('h3', {}, 'The exported DXF'),
+    P('Each product is one or more closed ACIS solids, as a block and insert or as plain solids at your coordinates, with snap points at the inverts. Every 3D layer is set not to plot; an optional 2D plan view block (the edges seen from above) sits at elevation 0 on its own plotting layer. A 3DFACE mesh version is there for software that cannot read ACIS.'),
+    h('h3', {}, 'Using the 3D view'),
+    P(h('span', {}, 'Drag to orbit, right-drag or ', h('kbd', {}, 'Shift'), '-drag to pan, wheel to zoom; on a touch screen, two fingers pan and pinch. The View tools switch to plan and elevations, cut the model open and show the finished surface.')),
+    h('h3', {}, 'What is modelled'),
+    P('Pits: walls, flat floor and base, roof slab, access opening, DS-061 lintel and inlet tray, DS-062 grate and frame, RS-080 kerb & channel transitions and apron, pipe penetrations and benching. Not modelled: road grade and crossfall, grate crossfall, hinge pins, step irons, reinforcement.'),
+    P('Headwalls are envelope solids: no lifting inserts, ferrules, subsoil outlets, chamfers or reinforcement. Pipe headwalls are indicative (the catalogue gives only the pipe size and cut-out).'),
+    P('Pipes: barrel ID and OD and the socket dimensions are Humes table values; the joint profiles are proportioned from the manual’s figures and are indicative. No lifting holes, witness marks or reinforcement.'),
+    h('h3', {}, 'Sources'),
+    h('ul', {}, h('li', {}, 'IPWEA Queensland standard drawings (DS-010, DS-050, DS-060 to DS-068, RS-080), as interpreted for this tool.'), h('li', {}, 'Civilmart product catalogue, headwalls pp.30–31.'), h('li', {}, 'Humes Concrete Pipe Reference Manual, Tables 3.1, 4.2 and 4.3.')),
+    P('Check the output against the current standard drawings, manufacturer data, the project drawings and the local council’s requirements before relying on it. Not affiliated with or endorsed by IPWEA, Civilmart or Humes.'),
+    h('h3', {}, 'Credits'),
+    P('Mosh Pit v1.4 · Developed by James Blyth using Claude. Geometry kernel: manifold-3d (Apache License 2.0).'),
+    h('div', { class: 'stNav' }, h('button', { type: 'button', class: 'btn', onclick: () => { PANE = 'steps'; render(); } }, '‹ Back to the steps'))));
+}
+
+function renderSteps() {
   const P = S.P, E = S.E;
   const circ = P.shape === 'circ';
   const roof = P.top === 'roof';
-  panel.innerHTML = '';
-  panel.append(h('div', { class: 'kind' }, seg('', 'S', 'K', [['pit', 'Pits & manholes'], ['headwall', 'Headwalls'], ['pipe', 'Pipes']],
-    { after: () => { if (S.E.blockAuto) S.E.block = ''; if (viewer) viewer.fitted = false; } })));
   if (S.K === 'headwall') { renderHeadwall(); return; }
   if (S.K === 'pipe') { renderPipe(); return; }
 
@@ -680,7 +781,7 @@ function rebuild() {
   const [seg, segPipe] = FACETS[S.E.facets] || FACETS.normal;
   P.seg = seg; P.segPipe = segPipe;
   const busy = document.getElementById('busy');
-  busy.hidden = false;
+  busy.hidden = false; setStatus('Building…');
   try {
     const t0 = performance.now();
     if (S.K === 'headwall') model = Core.buildHeadwall(Object.assign({}, S.H, { seg, segPipe }), wasm);
@@ -696,7 +797,8 @@ function rebuild() {
   }
   busy.hidden = true;
   updateHud();
-  for (const id of ['dlSolid', 'dlFaces']) { const b = document.getElementById(id); if (b) b.disabled = !model || !!modelErr; }
+  for (const id of ['dlSolid', 'dlFaces', 'dlSolidTop', 'dlFacesTop']) { const b = document.getElementById(id); if (b) b.disabled = !model || !!modelErr; }
+  setStatus();
 }
 
 function bbox(s) {
@@ -708,6 +810,7 @@ const fmtN = (v, d = 0) => (Math.abs(v) < 1e-9 ? 0 : v).toLocaleString('en-AU', 
 
 function updateHud() {
   const hud = document.getElementById('hud');
+  if (!hud.dataset.wired) { hud.dataset.wired = '1'; hud.addEventListener('click', (e) => { if (window.matchMedia('(max-width: 1100px)').matches && e.target.closest('.t')) document.getElementById('hudBox').classList.toggle('open'); }); }
   const P = S.P, E = S.E;
   if (!wasm) return;
   hud.innerHTML = '';
@@ -880,7 +983,10 @@ class Viewer {
     this.cam.tgt = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
     const rad = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2;
     this.fitRad = rad;
-    this.cam.r = (rad / Math.sin((32 * Math.PI) / 360)) * 1.05;
+    const asp = this.c.clientWidth / Math.max(1, this.c.clientHeight) || 1;
+    const half = Math.min((16 * Math.PI) / 180, Math.atan(Math.tan((16 * Math.PI) / 180) * asp));
+    this.cam.r = (rad / Math.sin(half)) * 1.05;
+    this.fitR = this.cam.r;
   }
   setView(v) {
     const d = Math.PI / 180;
@@ -889,8 +995,6 @@ class Viewer {
     const V = { iso: this.kind === 'headwall' ? [25, 30] : this.kind === 'pipe' ? [-64, 20] : [-60, 28], plan: [-90, 89.9], front: [-90, 0], side: [0, 0] }[v];
     this.cam.th = V[0] * d; this.cam.ph = V[1] * d; this.cam.ortho = v !== 'iso';
     this.fit();
-    // long pipes run under the summary panel: nudge the model right and down
-    if (this.kind === 'pipe' && v === 'iso' && this.c.clientWidth > 700) { this.cam.r *= 1.1; this.pan(this.c.clientWidth * 0.06, this.c.clientHeight * 0.06); }
     this.draw();
   }
   eye() { const c = this.cam; return [c.tgt[0] + c.r * Math.cos(c.ph) * Math.cos(c.th), c.tgt[1] + c.r * Math.cos(c.ph) * Math.sin(c.th), c.tgt[2] + c.r * Math.sin(c.ph)]; }
@@ -917,7 +1021,7 @@ class Viewer {
     const vd = nrm([e[0] - cam.tgt[0], e[1] - cam.tgt[1], e[2] - cam.tgt[2]]);
     const right = nrm(crs([0, 0, 1], vd));
     gl.uniform3fv(this.loc.uL, nrm([vd[0] + 0.45 * right[0], vd[1] + 0.45 * right[1], vd[2] + 0.6]));
-    gl.uniform3fv(this.loc.uCut, [0.95, 0.72, 0.02]);
+    gl.uniform3fv(this.loc.uCut, [0.851, 0.537, 0.31]);   // cut faces in the Groundwork accent (#d9894f)
     // pipes are cut on their axis (Y = 0) so the cutaway shows the joint profiles
     const cn = this.kind === 'pipe' ? [0, Math.sin(cam.th) < 0 ? -1 : 1, 0] : [Math.cos(cam.th), Math.sin(cam.th), 0];
     const cc = [(this.lo[0] + this.hi[0]) / 2, (this.lo[1] + this.hi[1]) / 2, 0];
@@ -938,13 +1042,15 @@ class Viewer {
     gl.uniform1f(this.loc.uLit, 0); gl.uniform1f(this.loc.uA, 1); bind(this.bufs.lin); gl.drawArrays(gl.LINES, 0, this.bufs.lin.n);
     if (this.grid) { gl.uniform1f(this.loc.uClipOn, 0); gl.uniform1f(this.loc.uA, 0.45); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); bind(this.bufs.grid); gl.drawArrays(gl.LINES, 0, this.bufs.grid.n); gl.depthMask(true); gl.disable(gl.BLEND); }
     this.drawGizmo(Vw);
+    const zp = document.getElementById('zoomPct');
+    if (zp && this.fitR) zp.textContent = Math.round((this.fitR / cam.r) * 100) + '%';
   }
   drawGizmo(Vw) {
     const g = this.gz, W = 140; g.clearRect(0, 0, W, W);
-    const ax = [[1, 0, 0, '#c0392b', 'X'], [0, 1, 0, '#2e8b57', 'Y'], [0, 0, 1, '#2f5fa8', 'Z']];
+    const ax = [[1, 0, 0, '#ff7a6b', 'X'], [0, 1, 0, '#6fd99a', 'Y'], [0, 0, 1, '#7fb0ff', 'Z']];
     const pr = ax.map(([x, y, z, c, l]) => ({ sx: Vw[0] * x + Vw[4] * y + Vw[8] * z, sy: Vw[1] * x + Vw[5] * y + Vw[9] * z, sz: Vw[2] * x + Vw[6] * y + Vw[10] * z, c, l }));
     pr.sort((a, b) => a.sz - b.sz);
-    g.lineWidth = 3; g.font = '600 20px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 3; g.font = '700 21px "Arial Narrow","Liberation Sans Narrow",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const p of pr) {
       g.strokeStyle = p.c; g.fillStyle = p.c;
       g.beginPath(); g.moveTo(70, 70); g.lineTo(70 + p.sx * 44, 70 - p.sy * 44); g.stroke();
@@ -985,6 +1091,99 @@ class Viewer {
   }
 }
 
+// ------------------------------------------------------------ workspace chrome: status, menus, panel toggles
+function setStatus(txt) {
+  const st = document.getElementById('status'); if (!st) return;
+  st.classList.remove('err');
+  if (txt) { st.textContent = txt; return; }
+  if (!wasm) { st.textContent = 'Loading the geometry kernel…'; return; }
+  if (modelErr) { st.textContent = 'Could not build: ' + modelErr; st.classList.add('err'); return; }
+  if (!model) { st.textContent = ''; return; }
+  const n = Core.solidList(model).length;
+  st.textContent = `${KIND_LABEL[S.K]}: ${n} solid${n === 1 ? '' : 's'} built in ${Math.round(model.ms || 0)} ms – ready to export.`;
+}
+function syncToggles() {
+  const b = document.body, l = document.getElementById('wsTgLeft'), r = document.getElementById('wsTgRight'), c = document.getElementById('wsTgClean');
+  if (l) l.classList.toggle('off', b.classList.contains('wsNoLeft') || b.classList.contains('wsNoPanel'));
+  if (r) r.classList.toggle('off', b.classList.contains('wsNoRight'));
+  if (c) c.classList.toggle('on', b.classList.contains('wsClean'));
+}
+function togglePanel(which) {
+  const b = document.body;
+  if (which === 'left') { const hide = !(b.classList.contains('wsNoLeft') || b.classList.contains('wsNoPanel')); b.classList.remove('wsNoPanel'); b.classList.toggle('wsNoLeft', hide); }
+  if (which === 'right') b.classList.toggle('wsNoRight');
+  if (which === 'clean') { const on = !b.classList.contains('wsClean'); for (const k of ['wsClean', 'wsNoLeft', 'wsNoRight']) b.classList.toggle(k, on); if (!on) b.classList.remove('wsNoPanel'); }
+  syncToggles(); buildRail();
+}
+const setV = (v) => { viewer.setView(v); markView(v); };
+const clickTool = (t) => { const b = document.querySelector(`#views [data-t="${t}"]`); if (b) b.click(); };
+function resetKind() {
+  if (!window.confirm(`Put every ${KIND_LABEL[S.K].toLowerCase()} setting back to its default? Placement and export settings are kept.`)) return;
+  if (S.K === 'pit') S.P = preset(S.P.type);
+  else if (S.K === 'headwall') S.H = defaultHeadwall();
+  else S.Q = defaultPipe();
+  if (viewer) viewer.fitted = false;
+  changed(true);
+}
+const MENUS = {
+  file: () => [
+    ['Download DXF – 3D solids', () => download('solid'), 'ACIS'],
+    ['Download DXF – 3DFACE mesh', () => download('faces'), 'mesh'],
+    null,
+    [`Reset ${KIND_LABEL[S.K].toLowerCase()} to the defaults`, resetKind],
+  ],
+  view: () => [
+    ['Isometric', () => setV('iso')], ['Plan', () => setV('plan')], ['Front', () => setV('front')], ['Side', () => setV('side')],
+    null,
+    ['Cutaway', () => clickTool('section'), viewer.section ? 'on' : 'off'], ['Finished surface', () => clickTool('grid'), viewer.grid ? 'on' : 'off'], ['Fit the model', () => clickTool('fit')],
+    null,
+    ['Side panel and rail', () => togglePanel('left')], ['View and summary panel', () => togglePanel('right')], ['Clean screen', () => togglePanel('clean')],
+  ],
+  help: () => [['About Mosh Pit', () => { PANE = 'about'; showPanel(); render(); }]],
+};
+let popFor = null;
+function closePop() { const p = document.getElementById('wsPop'); if (p) p.remove(); document.querySelectorAll('#wsMenu .wsMb').forEach((b) => b.classList.remove('open')); popFor = null; }
+function openPop(btn) {
+  const k = btn.dataset.menu;
+  closePop(); popFor = k; btn.classList.add('open');
+  const pop = h('div', { id: 'wsPop', role: 'menu' });
+  for (const it of MENUS[k]()) pop.append(it ? h('button', { type: 'button', role: 'menuitem', onclick: () => { closePop(); it[1](); } }, it[0], it[2] ? h('small', {}, it[2]) : null) : h('hr', {}));
+  const r = btn.getBoundingClientRect(); pop.style.left = r.left + 'px'; pop.style.top = r.bottom + 2 + 'px';
+  document.body.append(pop);
+}
+function wireWorkspace() {
+  document.querySelectorAll('#wsMode .wsModeB').forEach((b) => b.addEventListener('click', () => setKind(b.dataset.k)));
+  document.getElementById('dlSolidTop').addEventListener('click', () => download('solid'));
+  document.getElementById('dlFacesTop').addEventListener('click', () => download('faces'));
+  document.getElementById('unitSel').addEventListener('change', (e) => {
+    const val = e.target.value; if (val === S.E.units) return;
+    const f = val === 'mm' ? 1000 : 0.001; for (const k of ['x', 'y', 'z']) S.E[k] = +(S.E[k] * f).toFixed(6);
+    S.E.units = val; changed(true, true);
+  });
+  document.getElementById('wsMenuBtn').addEventListener('click', () => { document.body.classList.toggle('drawer'); });
+  document.getElementById('wsPanelX').addEventListener('click', () => {
+    if (phone()) document.body.classList.remove('drawer'); else document.body.classList.add('wsNoPanel');
+    syncToggles(); buildRail();
+  });
+  document.getElementById('wsTgLeft').addEventListener('click', () => togglePanel('left'));
+  document.getElementById('wsTgRight').addEventListener('click', () => togglePanel('right'));
+  document.getElementById('wsTgClean').addEventListener('click', () => togglePanel('clean'));
+  document.getElementById('wsZoomBox').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !viewer.cam) return;
+    if (b.dataset.z === 'in') viewer.cam.r /= 1.25;
+    else if (b.dataset.z === 'out') viewer.cam.r *= 1.25;
+    else viewer.fit();
+    viewer.draw();
+  });
+  document.querySelectorAll('#wsMenu .wsMb').forEach((b) => {
+    b.addEventListener('click', () => (popFor === b.dataset.menu ? closePop() : openPop(b)));
+    b.addEventListener('pointerenter', () => { if (popFor && popFor !== b.dataset.menu) openPop(b); });
+  });
+  document.addEventListener('pointerdown', (e) => { if (popFor && !e.target.closest('#wsPop, #wsMenu .wsMb')) closePop(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePop(); document.body.classList.remove('drawer'); } });
+  syncToggles(); setStatus();
+}
+
 let viewer;
 try { viewer = new Viewer(document.getElementById('gl'), document.getElementById('gizmo')); }
 catch (e) {
@@ -992,7 +1191,7 @@ catch (e) {
   viewer = { setModel() {}, setView() {}, draw() {}, section: false, grid: false };
   const msg = document.createElement('div'); msg.className = 'loading';
   msg.textContent = '3D preview unavailable (WebGL is off in this browser). Export still works.';
-  document.getElementById('view').append(msg);
+  document.getElementById('wsCanvas').append(msg);
 }
 function markView(v) { document.querySelectorAll('#views button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); }
 document.getElementById('views').addEventListener('click', (e) => {
@@ -1000,7 +1199,9 @@ document.getElementById('views').addEventListener('click', (e) => {
   if (b.dataset.v) { viewer.setView(b.dataset.v); markView(b.dataset.v); }
   if (b.dataset.t === 'section') { viewer.section = !viewer.section; b.classList.toggle('on', viewer.section); viewer.draw(); }
   if (b.dataset.t === 'grid') { viewer.grid = !viewer.grid; b.classList.toggle('on', viewer.grid); viewer.draw(); }
+  if (b.dataset.t === 'fit') { viewer.fit(); viewer.draw(); }
 });
+wireWorkspace();
 document.querySelector('#views button[data-t="grid"]').classList.toggle('on', viewer.grid);
 
 render();
@@ -1016,4 +1217,4 @@ render();
     document.querySelector('#hud .err').textContent = String(e && e.message || e);
   }
 })();
-window.__pit = { S, get model() { return model; }, download, rebuild, viewer, Core };
+window.__pit = { S, get model() { return model; }, download, rebuild, viewer, Core, openStep, render };

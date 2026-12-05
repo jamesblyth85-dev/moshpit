@@ -1,6 +1,6 @@
 {
   "name": "mosh-pit",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Mosh Pit: IPWEA stormwater pits and manholes, Civilmart headwalls and Humes reinforced concrete pipes as ACIS 3D solids in DXF, in the browser",
   "scripts": { "build": "python3 build.py" },
